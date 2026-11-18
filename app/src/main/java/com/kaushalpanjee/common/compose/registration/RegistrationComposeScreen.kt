@@ -42,6 +42,9 @@ import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -167,7 +170,8 @@ fun RegistrationComposeScreen(
     onLoginClick: () -> Unit = {},
     onLanguageClick: () -> Unit = {},
     modifier: Modifier = Modifier,
-    onWelcomeStateChanged: (Boolean) -> Unit = {}
+    onWelcomeStateChanged: (Boolean) -> Unit = {},
+    faceFlowLoadingState: MutableState<Boolean>? = null
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -215,31 +219,43 @@ fun RegistrationComposeScreen(
         }
     }
 
-    var step by remember { mutableStateOf(RegistrationStep.WELCOME) }
-    var email by remember { mutableStateOf("") }
-    var mobile by remember { mutableStateOf("") }
+    var step by rememberSaveable { mutableStateOf(RegistrationStep.WELCOME) }
+    var email by rememberSaveable { mutableStateOf("") }
+    var mobile by rememberSaveable { mutableStateOf("") }
     // These values are captured only after the corresponding OTP succeeds.
-    var verifiedEmail by remember { mutableStateOf("") }
-    var verifiedMobile by remember { mutableStateOf("") }
-    var otp by remember { mutableStateOf("") }
-    var aadhaar by remember { mutableStateOf("") }
-    var aadhaarVisible by remember { mutableStateOf(false) }
-    var consent by remember { mutableStateOf(false) }
-    var selectedStateName by remember { mutableStateOf("") }
-    var selectedStateCode by remember { mutableStateOf("") }
-    var selectedStateLgd by remember { mutableStateOf("") }
-    var candidateId by remember { mutableStateOf("") }
+    var verifiedEmail by rememberSaveable { mutableStateOf("") }
+    var verifiedMobile by rememberSaveable { mutableStateOf("") }
+    var otp by rememberSaveable { mutableStateOf("") }
+    var aadhaar by rememberSaveable { mutableStateOf("") }
+    var aadhaarVisible by rememberSaveable { mutableStateOf(false) }
+    var consent by rememberSaveable { mutableStateOf(false) }
+    var selectedStateName by rememberSaveable { mutableStateOf("") }
+    var selectedStateCode by rememberSaveable { mutableStateOf("") }
+    var selectedStateLgd by rememberSaveable { mutableStateOf("") }
+    var candidateId by rememberSaveable { mutableStateOf("") }
     var loading by remember { mutableStateOf(false) }
     // Prevents stale/replayed Loading emissions from showing a spinner when the screen opens.
     var activeRequest by remember { mutableStateOf(false) }
     var stateRequestInProgress by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    var info by remember { mutableStateOf("") }
-    var stateRows by remember { mutableStateOf<List<RegState>>(emptyList()) }
-    var stateDropdownExpanded by remember { mutableStateOf(false) }
+    var error by rememberSaveable { mutableStateOf("") }
+    var info by rememberSaveable { mutableStateOf("") }
+    val stateRowsSaver = remember {
+        listSaver<List<RegState>, String>(
+            save = { rows -> rows.flatMap { listOf(it.name, it.code, it.lgd) } },
+            restore = { values ->
+                values.chunked(3).filter { it.size == 3 }.map { RegState(it[0], it[1], it[2]) }
+            }
+        )
+    }
+    var stateRows by rememberSaveable(stateRowsSaver) {
+        mutableStateOf(emptyList<RegState>())
+    }
+    // Shared with Fragment so the Verify button stays in loading state through FaceRD + APIs.
+    val faceFlowLoading = faceFlowLoadingState?.value == true
+    var stateDropdownExpanded by rememberSaveable { mutableStateOf(false) }
 
-    var resendSeconds by remember { mutableIntStateOf(0) }
-    var resendTick by remember { mutableIntStateOf(0) }
+    var resendSeconds by rememberSaveable { mutableIntStateOf(0) }
+    var resendTick by rememberSaveable { mutableIntStateOf(0) }
 
     val aadhaarDrawableId = remember(context) {
         listOf("aadhaar", "aadhar", "aadhaar_logo", "aadhar_logo", "ic_aadhaar", "ic_aadhar", "aadhaar_icon", "aadhar_icon")
@@ -842,7 +858,7 @@ fun RegistrationComposeScreen(
                                                             enabled = false
                                                         )
                                                     } else {
-                                                        stateRows.forEach { row ->
+                                                        stateRows.forEach { row: RegState ->
                                                             DropdownMenuItem(
                                                                 text = { Text(row.name, color = if (row.code == selectedStateCode) LoginColors.Primary else LoginColors.TextPrimary) },
                                                                 trailingIcon = {
@@ -900,7 +916,7 @@ fun RegistrationComposeScreen(
                                             }
                                             ErrorText(error)
                                             PrimaryButton(
-                                                "Verify Aadhaar", loading,
+                                                "Verify Aadhaar", loading || faceFlowLoading,
                                                 AadhaarValidator.isValidAadhaar(aadhaar) && consent && selectedStateCode.isNotBlank() && candidateId.isNotBlank(),
                                                 d
                                             ) {
@@ -1362,5 +1378,3 @@ private object AadhaarValidator {
         return checksum == 0
     }
 }
-
-
