@@ -33,16 +33,7 @@ data class StatusItem(
     val assessmentStatus: String,
     val certifiedStatus: String,
     val placementStatus: String,
-    val candidateCertificate: String
-
-
-
-
-
-
-
-
-    val cbtExam: String,
+    val candidateCertificate: String,
     val shgSectionStatus: String
 
 )
