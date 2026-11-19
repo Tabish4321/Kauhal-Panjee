@@ -109,11 +109,8 @@ class MainHomePage : BaseFragment<FragmentMainHomeBinding>(FragmentMainHomeBindi
                                 )
                             )
                         },
-                        onOpenCertificate = { certFlag ->
-                            startActivity(
-                                Intent(requireContext(), CertificateActivity::class.java)
-                                    .putExtra("CERT_URL", certFlag)
-                            )
+                        onOpenCertificate = { certificateBase64 ->
+
                         },
                         onAttendance = {
                             findNavController().navigate(

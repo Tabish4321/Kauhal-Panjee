@@ -383,9 +383,11 @@ class CommonViewModel @Inject constructor(private val commonRepository: CommonRe
     }
 
 
-    private var _userCreation = MutableStateFlow<Resource<out CreateUserRes>>(Resource.Loading())
-    val getuserCreation = _userCreation.asStateFlow()
 
+    private val _userCreation =
+        MutableSharedFlow<Resource<out CreateUserRes>>()
+
+    val getuserCreation = _userCreation.asSharedFlow()
 
     fun getCreateUserAPI(userCreationReq: UserCreationReq) {
         viewModelScope.launch {
@@ -394,6 +396,7 @@ class CommonViewModel @Inject constructor(private val commonRepository: CommonRe
             }
         }
     }
+
 
 
     private var _blockList = MutableStateFlow<Resource<out BlockResponse>>(Resource.Loading())

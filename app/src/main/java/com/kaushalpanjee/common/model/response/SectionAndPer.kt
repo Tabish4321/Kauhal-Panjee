@@ -32,7 +32,8 @@ data class StatusItem(
     val batchCompletion: String,
     val assessmentStatus: String,
     val certifiedStatus: String,
-    val placementStatus: String
+    val placementStatus: String,
+    val candidateCertificate: String
 
 
 

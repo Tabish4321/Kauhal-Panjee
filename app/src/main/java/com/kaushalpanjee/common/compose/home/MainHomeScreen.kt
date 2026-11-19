@@ -169,6 +169,7 @@ data class HomeUiState(
     val certifiedStatus: String = "N",
     val settledStatus: String = "N",
     val placementStatus: String = "N",
+    val candidateCertificate: String = "",
     val banners: List<ImageBitmap> = emptyList()
 )
 
@@ -178,7 +179,7 @@ data class SearchItem(val name: String, val code: String)
 data class HomeActions(
     val onCandidateDetails: () -> Unit = {},
     val onTrainingDetails: (stateCode: String, schemeType: String) -> Unit = { _, _ -> },
-    val onOpenCertificate: (certFlag: String) -> Unit = {},
+    val onOpenCertificate: (certificateBase64: String) -> Unit = {},
     val onAttendance: () -> Unit = {},
     val onCbt: () -> Unit = {},
     val onReKyc: () -> Unit = {},
@@ -196,6 +197,7 @@ data class HomeActions(
 
 private sealed interface HomeDialog {
     data class NotAvailable(val title: String, val message: String) : HomeDialog
+    data class Certificate(val image: ImageBitmap) : HomeDialog
     object Logout : HomeDialog
     object Update : HomeDialog
     object ForcePassword : HomeDialog
@@ -302,7 +304,8 @@ fun MainHomeRoute(
                                     assessmentStatus = x.assessmentStatus ?: "N",
                                     certifiedStatus = x.certifiedStatus ?: "N",
                                     settledStatus = x.settledStatus ?: "N",
-                                    placementStatus = x.placementStatus ?: "N"
+                                    placementStatus = x.placementStatus ?: "N",
+                                    candidateCertificate = x.candidateCertificate ?: "",
                                 )
                                 if (x.firstLogin == "N") {
                                     dialog = HomeDialog.ForcePassword
@@ -479,11 +482,34 @@ fun MainHomeRoute(
         },
         onCertificate = {
             clearTrainingSearch()
-            if (state.certFlag == "Y") actions.onOpenCertificate(state.certFlag)
-            else notAvailable(
-                "Certificate not ready",
-                "Your certificate hasn't been generated yet. Complete your training and assessment, and it will appear here."
-            )
+
+            if (state.certifiedStatus.equals("Y", ignoreCase = true)) {
+                if (state.candidateCertificate.isNotBlank()) {
+                    scope.launch {
+                        val certificateImage =
+                            decodeBase64Image(state.candidateCertificate)
+
+                        dialog = if (certificateImage != null) {
+                            HomeDialog.Certificate(certificateImage)
+                        } else {
+                            HomeDialog.NotAvailable(
+                                "Certificate unavailable",
+                                "Unable to display your certificate. Please try again later."
+                            )
+                        }
+                    }
+                } else {
+                    notAvailable(
+                        "Certificate unavailable",
+                        "Your certificate image is not available right now."
+                    )
+                }
+            } else {
+                notAvailable(
+                    "Certificate not ready",
+                    "Your certificate hasn't been generated yet."
+                )
+            }
         },
         onCbt = {
             clearTrainingSearch()
@@ -514,6 +540,38 @@ fun MainHomeRoute(
     /* ---- Dialogs ---- */
     when (val d = dialog) {
         null -> Unit
+
+        is HomeDialog.Certificate -> AlertDialog(
+            onDismissRequest = { dialog = null },
+            title = {
+                Text(
+                    "Your Certificate",
+                    fontWeight = FontWeight.Bold,
+                    color = GreenDark
+                )
+            },
+            text = {
+                Image(
+                    bitmap = d.image,
+                    contentDescription = "Candidate Certificate",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(420.dp),
+                    contentScale = ContentScale.Fit
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { dialog = null }) {
+                    Text("Close", color = GreenMid)
+                }
+            },
+            containerColor = Color.White,
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false
+            )
+        )
+
+
         is HomeDialog.NotAvailable -> AlertDialog(
             onDismissRequest = { dialog = null },
             icon = { Icon(Icons.Filled.Info, null, tint = GreenMid) },
@@ -586,9 +644,13 @@ private fun openPlayStore(context: Context) {
 private suspend fun decodeBase64Image(data: String?): ImageBitmap? =
     withContext(Dispatchers.Default) {
         if (data.isNullOrBlank()) return@withContext null
+
         runCatching {
-            val bytes = Base64.decode(data, Base64.DEFAULT)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+            val cleanBase64 = data.substringAfter("base64,", data).trim()
+            val bytes = Base64.decode(cleanBase64, Base64.DEFAULT)
+
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                ?.asImageBitmap()
         }.getOrNull()
     }
 

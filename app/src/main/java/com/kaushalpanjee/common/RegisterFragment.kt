@@ -1,3 +1,4 @@
+
 package com.kaushalpanjee.common
 
 import android.Manifest
@@ -9,20 +10,20 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
+import androidx.core.content.ContextCompat
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
@@ -30,13 +31,11 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.gson.GsonBuilder
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
-import com.google.gson.JsonParser
 import com.kaushalpanjee.BuildConfig
 import com.kaushalpanjee.R
 import com.kaushalpanjee.common.compose.registration.RegistrationComposeScreen
 import com.kaushalpanjee.common.compose.registration.RegistrationSuccessPopup
 import com.kaushalpanjee.common.model.UidaiKycRequest
-import com.kaushalpanjee.common.model.UidaiResp
 import com.kaushalpanjee.common.model.request.InsertAadhaarTxnReq
 import com.kaushalpanjee.common.model.request.UserCreationReq
 import com.kaushalpanjee.core.basecomponent.BaseFragment
@@ -59,10 +58,9 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private const val REGISTER_CAMERA_REQUEST = 101
-
 @AndroidEntryPoint
-class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterBinding::inflate) {
+class RegisterFragment :
+    BaseFragment<FragmentRegisterBinding>(FragmentRegisterBinding::inflate) {
 
     private val commonViewModel: CommonViewModel by viewModels()
 
@@ -76,6 +74,7 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
     private var userCreationRequestJson = ""
 
     private var userPhotoUIADI: Bitmap? = null
+
     private var name = "N/A"
     private var gender = "N/A"
     private var dob = "N/A"
@@ -92,29 +91,48 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
     private var isWelcomeScreen = true
     private var lastBackPressedAt = 0L
     private var faceAuthRequestInProgress = false
-    private val faceFlowLoadingState = mutableStateOf(false)
 
     private val cameraPermission = arrayOf(Manifest.permission.CAMERA)
 
+    // Face authentication loading state
+    private var faceAuthLoading by mutableStateOf(false)
+
+    private fun updateFaceAuthLoading(isLoading: Boolean) {
+        Log.d("FACE_AUTH_DEBUG", "faceAuthLoading = $isLoading")
+
+        faceAuthLoading = isLoading
+        faceAuthRequestInProgress = isLoading
+    }
+
     private val faceRdLauncher =
-        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result: ActivityResult ->
+        registerForActivityResult(
+            ActivityResultContracts.StartActivityForResult()
+        ) { result: ActivityResult ->
             handleFaceRdResult(result)
         }
 
     private val cameraPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
+        registerForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) { result ->
+
             val granted = result[Manifest.permission.CAMERA] == true
-            if (granted) launchFaceRdCapture()
-            else {
-                faceFlowLoadingState.value = false
-                toastShort("Camera permission is required for Aadhaar face authentication.")
+
+            if (granted) {
+                launchFaceRdCapture()
+            } else {
+                updateFaceAuthLoading(false)
+                toastShort(
+                    "Camera permission is required for Aadhaar face authentication."
+                )
             }
         }
 
     private val backCallback = object : OnBackPressedCallback(true) {
+
         override fun handleOnBackPressed() {
+
             if (!isWelcomeScreen) {
-                // Let the Compose BackHandler move to the previous registration step.
                 isEnabled = false
                 requireActivity().onBackPressedDispatcher.onBackPressed()
                 isEnabled = true
@@ -122,6 +140,7 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
             }
 
             val now = android.os.SystemClock.elapsedRealtime()
+
             if (now - lastBackPressedAt <= 2_000L) {
                 isEnabled = false
                 requireActivity().finish()
@@ -137,58 +156,92 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
         container: ViewGroup?,
         savedInstanceState: Bundle?
     ): View {
+
         return ComposeView(requireContext()).apply {
-            id = R.id.registration_compose_view
-            isSaveEnabled = true
-            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
+
+            setViewCompositionStrategy(
+                ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed
+            )
+
             setContent {
+
                 MaterialTheme {
+
                     RegistrationComposeScreen(
                         commonViewModel = commonViewModel,
-                        onBack = { findNavController().popBackStack() },
-                        onAadhaarCheckSuccess = { aadhaar, stateCode, stateLgdCode, candidate, email, mobile ->
+
+                        onBack = {
+                            findNavController().popBackStack()
+                        },
+
+                        onAadhaarCheckSuccess = {
+                                aadhaar,
+                                stateCode,
+                                stateLgdCode,
+                                candidate,
+                                email,
+                                mobile ->
+
                             currentAadhaar = aadhaar
                             verifiedEmail = email
                             verifiedPhone = mobile
                             selectedStateCode = stateCode
                             selectedStateLgdCode = stateLgdCode
                             candidateId = candidate
+
                             startFaceRdFlow()
                         },
+
                         onLoginClick = {
                             findNavController().navigate(
-                                RegisterFragmentDirections.actionRegisterFragmentToLoginFragment()
+                                RegisterFragmentDirections
+                                    .actionRegisterFragmentToLoginFragment()
                             )
                         },
-                        onWelcomeStateChanged = { isWelcomeScreen = it },
-                        faceFlowLoadingState = faceFlowLoadingState
+
+                        onWelcomeStateChanged = {
+                            isWelcomeScreen = it
+                        },
+
+                        // Actual state passed to Compose
+                        faceAuthLoading = faceAuthLoading
                     )
-
-
-
-
-
                 }
             }
         }
     }
 
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+    override fun onViewCreated(
+        view: View,
+        savedInstanceState: Bundle?
+    ) {
         super.onViewCreated(view, savedInstanceState)
-        requireActivity().onBackPressedDispatcher.addCallback(viewLifecycleOwner, backCallback)
+
+        requireActivity().onBackPressedDispatcher.addCallback(
+            viewLifecycleOwner,
+            backCallback
+        )
+
         collectFaceAuthResponse()
         collectInsertAadhaarTxnResponse()
         collectUserCreationResponse()
     }
 
+    // ---------------------------------------------------------
+    // FACE RD FLOW
+    // ---------------------------------------------------------
+
     private fun startFaceRdFlow() {
+
+        updateFaceAuthLoading(false)
+
         if (currentAadhaar.length != 12 || selectedStateCode.isBlank()) {
-            faceFlowLoadingState.value = false
             toastShort("Aadhaar or selected state is missing.")
             return
         }
-        faceFlowLoadingState.value = true
-        if (ContextCompat.checkSelfPermission(
+
+        if (
+            ContextCompat.checkSelfPermission(
                 requireContext(),
                 Manifest.permission.CAMERA
             ) != PackageManager.PERMISSION_GRANTED
@@ -196,55 +249,97 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
             cameraPermissionLauncher.launch(cameraPermission)
             return
         }
+
         launchFaceRdCapture()
     }
 
     private fun launchFaceRdCapture() {
+
         try {
+            // Do not show spinner while opening external FaceRD app.
+            updateFaceAuthLoading(false)
+
             val intent = Intent(AppConstant.Constants.CAPTURE_INTENT)
+
             intent.putExtra(
                 AppConstant.Constants.CAPTURE_INTENT_REQUEST,
                 createPidOptions(getTransactionID(), "auth")
             )
+
             faceRdLauncher.launch(intent)
+
         } catch (e: Exception) {
+
+            updateFaceAuthLoading(false)
+
             e.printStackTrace()
-            faceFlowLoadingState.value = false
+
             toastShort("Failed to open FaceRD capture app.")
         }
     }
 
     private fun handleFaceRdResult(result: ActivityResult) {
+
         try {
+
             if (result.resultCode != Activity.RESULT_OK) {
-                faceFlowLoadingState.value = false
-                toastLong("Face authentication capture was cancelled or failed.")
+
+                updateFaceAuthLoading(false)
+
+                toastLong(
+                    "Face authentication capture was cancelled or failed."
+                )
+
                 return
             }
+
             val captureResponse = result.data?.getStringExtra(
                 AppConstant.Constants.CAPTURE_INTENT_RESPONSE_DATA
             )
+
             if (captureResponse.isNullOrBlank()) {
-                faceFlowLoadingState.value = false
+
+                updateFaceAuthLoading(false)
+
                 toastShort("Capture response is empty.")
+
                 return
             }
+
             handleCaptureResponse(captureResponse)
+
         } catch (e: Exception) {
+
+            updateFaceAuthLoading(false)
+
             e.printStackTrace()
-            faceFlowLoadingState.value = false
+
             toastShort("Unable to process FaceRD response.")
         }
     }
 
     private fun getTransactionID(): String {
-        val randomNumber = (100000000000L + SecureRandom().nextDouble() * 900000000000L).toLong()
-        val date = SimpleDateFormat("yyyyMMddHHmmss", Locale.getDefault()).format(Date())
+
+        val randomNumber = (
+                100000000000L +
+                        SecureRandom().nextDouble() * 900000000000L
+                ).toLong()
+
+        val date = SimpleDateFormat(
+            "yyyyMMddHHmmss",
+            Locale.getDefault()
+        ).format(Date())
+
         appTxn = "KaushalPanjee${randomNumber}${date}AEAD"
+
         return appTxn
     }
 
-    private fun createPidOptions(txnId: String, purpose: String): String {
+    private fun createPidOptions(
+        txnId: String,
+        purpose: String
+    ): String {
+
         return """<?xml version="1.0" encoding="UTF-8"?>
 <PidOptions ver="1.0" env="${AppConstant.Constants.PRODUCTION}">
    <Opts fCount="" fType="" iCount="" iType="" pCount="" pType="" format="" pidVer="2.0" timeout="" otp="" wadh="${AppConstant.Constants.WADH_KEY}" posh="" />
@@ -256,12 +351,22 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
 </PidOptions>"""
     }
 
+    // ---------------------------------------------------------
+    // FACE AUTH API
+    // ---------------------------------------------------------
+
     private fun handleCaptureResponse(captureResponse: String) {
+
         try {
+
             val capture = CaptureResponse.fromXML(captureResponse)
+
             if (!capture.isSuccess) {
-                faceFlowLoadingState.value = false
+
+                updateFaceAuthLoading(false)
+
                 toastLong(getString(R.string.kyc_failed_msg))
+
                 return
             }
 
@@ -271,75 +376,160 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
                 false,
                 requireContext()
             )
-            val authUrl = "http://10.247.252.93:8080/NicASAServer/ASAMain"
-            faceAuthRequestInProgress = true
+
+            val authUrl =
+                "http://10.247.252.93:8080/NicASAServer/ASAMain"
+
+            // Start spinner for actual Face Authentication API.
+            updateFaceAuthLoading(true)
+
             commonViewModel.postOnAUAFaceAuthNREGA(
                 AppConstant.StaticURL.FACE_AUTH_UIADI,
                 UidaiKycRequest(poiType, authUrl)
             )
+
         } catch (e: SecurityException) {
+
+            updateFaceAuthLoading(false)
+
             e.printStackTrace()
-            faceFlowLoadingState.value = false
+
             toastShort("Camera permission is required for this feature.")
+
         } catch (e: IllegalArgumentException) {
+
+            updateFaceAuthLoading(false)
+
             e.printStackTrace()
-            faceFlowLoadingState.value = false
+
             toastShort("Invalid Capture Response format.")
+
         } catch (e: Exception) {
+
+            updateFaceAuthLoading(false)
+
             e.printStackTrace()
-            faceFlowLoadingState.value = false
-            toastShort("An error occurred while processing FaceRD response.")
+
+            toastShort(
+                "An error occurred while processing FaceRD response."
+            )
         }
     }
 
     private fun collectFaceAuthResponse() {
+
         lifecycleScope.launch {
-            collectLatestLifecycleFlow(commonViewModel.postOnAUAFaceAuthNREGA) { resource ->
+
+            collectLatestLifecycleFlow(
+                commonViewModel.postOnAUAFaceAuthNREGA
+            ) { resource ->
+
                 when (resource) {
-                    is Resource.Loading -> {}
+
+                    is Resource.Loading -> {
+
+                        updateFaceAuthLoading(true)
+                    }
+
                     is Resource.Error -> {
-                        faceFlowLoadingState.value = false
-                        toastShort(resource.error?.message ?: "Face authentication failed.")
+
+                        updateFaceAuthLoading(false)
+
+                        toastShort(
+                            resource.error?.message
+                                ?: "Face authentication failed."
+                        )
+
                         resource.data?.body()?.let { uidaiData ->
+
                             runCatching {
-                                val response = XstreamCommonMethods.respDecodedXmlToPojoEkyc(
-                                    uidaiData.PostOnAUA_Face_authResult
-                                )
+
+                                val response =
+                                    XstreamCommonMethods.respDecodedXmlToPojoEkyc(
+                                        uidaiData.PostOnAUA_Face_authResult
+                                    )
+
                                 commonViewModel.insertAadhaarTxn(
-                                    InsertAadhaarTxnReq(response.txn, appTxn, response.ret, response.code)
+                                    InsertAadhaarTxnReq(
+                                        response.txn,
+                                        appTxn,
+                                        response.ret,
+                                        response.code
+                                    )
                                 )
-                            }.onFailure { it.printStackTrace() }
+
+                            }.onFailure {
+                                it.printStackTrace()
+                            }
                         }
                     }
+
                     is Resource.Success -> {
+
                         val uidaiData = resource.data?.body()
+
                         if (uidaiData == null) {
-                            faceFlowLoadingState.value = false
-                            toastShort("Server error from UIDAI. Please try again.")
+
+                            updateFaceAuthLoading(false)
+
+                            toastShort(
+                                "Server error from UIDAI. Please try again."
+                            )
+
                             return@collectLatestLifecycleFlow
                         }
+
                         try {
-                            val response = XstreamCommonMethods.respDecodedXmlToPojoEkyc(
-                                uidaiData.PostOnAUA_Face_authResult
-                            )
+
+                            val response =
+                                XstreamCommonMethods.respDecodedXmlToPojoEkyc(
+                                    uidaiData.PostOnAUA_Face_authResult
+                                )
+
                             commonViewModel.insertAadhaarTxn(
-                                InsertAadhaarTxnReq(response.txn, appTxn, response.ret, response.code)
+                                InsertAadhaarTxnReq(
+                                    response.txn,
+                                    appTxn,
+                                    response.ret,
+                                    response.code
+                                )
                             )
 
                             if (!response.isSuccess) {
+
+                                updateFaceAuthLoading(false)
+
                                 val decoded = decodeBase64(response.rar)
+
                                 val description = decoded?.let {
                                     val auth = respDecodedXmlToPojoAuth(it)
-                                    XstreamCommonMethods.getAuthErrorDescription(auth.info)
+
+                                    XstreamCommonMethods
+                                        .getAuthErrorDescription(auth.info)
                                 }
-                                faceFlowLoadingState.value = false
-                                toastShort(description ?: "Aadhaar face authentication failed.")
+
+                                toastShort(
+                                    description
+                                        ?: "Aadhaar face authentication failed."
+                                )
+
                                 return@collectLatestLifecycleFlow
                             }
 
                             val uid = response.uidData
-                            val bytes = android.util.Base64.decode(uid.pht, android.util.Base64.DEFAULT)
-                            userPhotoUIADI = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+
+                            val bytes = android.util.Base64.decode(
+                                uid.pht,
+                                android.util.Base64.DEFAULT
+                            )
+
+                            userPhotoUIADI =
+                                BitmapFactory.decodeByteArray(
+                                    bytes,
+                                    0,
+                                    bytes.size
+                                )
+
                             photo = uid.pht ?: ""
                             name = uid.poi.name ?: "N/A"
                             gender = uid.poi.gender ?: "N/A"
@@ -353,11 +543,18 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
                             po = uid.poa.po ?: "N/A"
                             pinCode = uid.poa.pc ?: "N/A"
 
+                            // Keep loading active until Create User API completes.
                             createUserAfterFaceAuth()
+
                         } catch (e: Exception) {
+
+                            updateFaceAuthLoading(false)
+
                             e.printStackTrace()
-                            faceFlowLoadingState.value = false
-                            toastShort("Error processing Aadhaar KYC response.")
+
+                            toastShort(
+                                "Error processing Aadhaar KYC response."
+                            )
                         }
                     }
                 }
@@ -365,20 +562,33 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
         }
     }
 
+    // ---------------------------------------------------------
+    // CREATE USER API
+    // ---------------------------------------------------------
+
     private fun createUserAfterFaceAuth() {
+
         lifecycleScope.launch {
+
             try {
 
-
                 userPreferences.updateUserStateLgdCode(null)
-                userPreferences.updateUserStateLgdCode(selectedStateLgdCode)
-                AppUtil.saveStateCode(requireContext(), selectedStateCode)
 
-                fun encrypt(value: String) = AESCryptography.encryptIntoBase64String(
-                    value,
-                    AppConstant.Constants.ENCRYPT_KEY,
-                    AppConstant.Constants.ENCRYPT_IV_KEY
+                userPreferences.updateUserStateLgdCode(
+                    selectedStateLgdCode
                 )
+
+                AppUtil.saveStateCode(
+                    requireContext(),
+                    selectedStateCode
+                )
+
+                fun encrypt(value: String) =
+                    AESCryptography.encryptIntoBase64String(
+                        value,
+                        AppConstant.Constants.ENCRYPT_KEY,
+                        AppConstant.Constants.ENCRYPT_IV_KEY
+                    )
 
                 val request = UserCreationReq(
                     encrypt(currentAadhaar),
@@ -410,84 +620,167 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
                     .toJson(request)
 
                 commonViewModel.getCreateUserAPI(request)
+
             } catch (e: Exception) {
+
+                updateFaceAuthLoading(false)
+
                 e.printStackTrace()
-                faceFlowLoadingState.value = false
-                toastShort("Unable to prepare user registration request.")
+
+                toastShort(
+                    "Unable to prepare user registration request."
+                )
             }
         }
     }
 
+    // ---------------------------------------------------------
+    // INSERT AADHAAR TRANSACTION
+    // ---------------------------------------------------------
+
     private fun collectInsertAadhaarTxnResponse() {
+
         lifecycleScope.launch {
-            collectLatestLifecycleFlow(commonViewModel.insertAadhaarTxn) {
+
+            collectLatestLifecycleFlow(
+                commonViewModel.insertAadhaarTxn
+            ) {
+
                 when (it) {
-                    is Resource.Loading -> {}
-                    is Resource.Error -> {
-                        //toastShort("Error in Aadhaar transaction API.")
+
+                    is Resource.Loading -> {
+                        // No loading indicator required for this API.
                     }
+
+                    is Resource.Error -> {
+                        hideProgressBar()
+                    }
+
                     is Resource.Success -> {
-                        /*      hideProgressBar()
-                              it.data?.let { response ->
-                                  when (response.responseCode) {
-                                      200 -> toastShort(response.responseMsg)
-                                      301 -> toastShort("Please update from Play Store.")
-                                      else -> toastShort(response.responseDesc)
-                                  }
-                              }*/
+                        // Existing success handling not required.
                     }
                 }
             }
         }
     }
 
+    // ---------------------------------------------------------
+    // USER CREATION RESPONSE
+    // ---------------------------------------------------------
+
     private fun collectUserCreationResponse() {
+
         lifecycleScope.launch {
-            collectLatestLifecycleFlow(commonViewModel.getuserCreation) { result ->
+
+            collectLatestLifecycleFlow(
+                commonViewModel.getuserCreation
+            ) { result ->
+
                 when (result) {
-                    is Resource.Loading -> {}
+
+                    is Resource.Loading -> {
+
+                        updateFaceAuthLoading(true)
+                    }
+
                     is Resource.Error -> {
-                        faceFlowLoadingState.value = false
+
+                        updateFaceAuthLoading(false)
+
                         val error = JsonObject().apply {
                             addProperty("type", "error")
                             addProperty("code", result.error?.code)
                             addProperty("message", result.error?.message)
                         }
-                        //  saveUserCreationApiLog(error)
-                        toastShort("User creation failed, please try again.")
+
+                        toastShort(
+                            "User creation failed, please try again."
+                        )
                     }
+
                     is Resource.Success -> {
-                        //  saveUserCreationApiLog(result.data)
-                        val response = result.data ?: return@collectLatestLifecycleFlow
+
+                        val response = result.data
+
+                        if (response == null) {
+
+                            updateFaceAuthLoading(false)
+
+                            toastShort(
+                                "Empty response received from registration server."
+                            )
+
+                            return@collectLatestLifecycleFlow
+                        }
+
                         when (response.responseCode) {
+
                             200 -> {
+
                                 response.wrappedList.forEach { item ->
+
                                     userPreferences.updateUserId(null)
-                                    userPreferences.updateUserId(item.userId)
+
+                                    userPreferences.updateUserId(
+                                        item.userId
+                                    )
+
                                     AppUtil.saveTokenPreference(
                                         requireContext(),
                                         "Bearer " + item.appCode
                                     )
                                 }
 
-                                userPhotoUIADI?.let { bitmap ->
-                                    showRegistrationSuccess(bitmap, name, gender, dob, careOf)
-                                } ?: toastLong("Registration completed. Please login.")
-                                toastLong("Your username and password have been sent to your email.")
-                                // Stop the Verify Aadhaar button loader only after the success UI is shown.
-                                faceFlowLoadingState.value = false
+                                val bitmap = userPhotoUIADI
+
+                                if (bitmap != null) {
+
+                                    updateFaceAuthLoading(false)
+
+                                    showRegistrationSuccess(
+                                        bitmap,
+                                        name,
+                                        gender,
+                                        dob,
+                                        careOf
+                                    )
+
+                                    toastLong(
+                                        "Your username and password have been sent to your email."
+                                    )
+
+                                } else {
+
+                                    updateFaceAuthLoading(false)
+
+                                    toastLong(
+                                        "Registration completed. Please login."
+                                    )
+                                }
                             }
+
                             301 -> {
-                                faceFlowLoadingState.value = false
+
+                                updateFaceAuthLoading(false)
+
                                 showUpdateDialog()
                             }
+
                             333 -> {
-                                faceFlowLoadingState.value = false
+
+                                updateFaceAuthLoading(false)
+
                                 toastShort(response.responseDesc)
                             }
+
                             else -> {
-                                faceFlowLoadingState.value = false
-                                toastShort(response.responseDesc)
+
+                                updateFaceAuthLoading(false)
+
+                                toastShort(
+                                    response.responseDesc
+                                        ?: "Registration failed. Please try again."
+                                )
                             }
                         }
                     }
@@ -495,6 +788,10 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
             }
         }
     }
+
+    // ---------------------------------------------------------
+    // REGISTRATION SUCCESS
+    // ---------------------------------------------------------
 
     private fun showRegistrationSuccess(
         bitmap: Bitmap,
@@ -503,18 +800,27 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
         candidateDob: String,
         candidateCareOf: String
     ) {
+
         val dialog = BottomSheetDialog(requireContext())
 
         val composeView = ComposeView(requireContext()).apply {
+
             setContent {
+
                 RegistrationSuccessPopup(
                     bitmap = bitmap,
                     candidateName = candidateName,
                     candidateGender = candidateGender,
                     candidateDob = candidateDob,
                     candidateCareOf = candidateCareOf,
+
                     onContinue = {
-                        AppUtil.saveLoginStatus(requireContext(), true)
+
+                        AppUtil.saveLoginStatus(
+                            requireContext(),
+                            true
+                        )
+
                         dialog.dismiss()
 
                         findNavController().navigate(
@@ -533,42 +839,79 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
         dialog.show()
     }
 
+    // ---------------------------------------------------------
+    // UPDATE AVAILABLE DIALOG
+    // ---------------------------------------------------------
+
     private fun showUpdateDialog() {
+
         androidx.appcompat.app.AlertDialog.Builder(requireContext())
+
             .setTitle("Update Available")
-            .setMessage("A new version of the app is available. Please update to continue.")
+
+            .setMessage(
+                "A new version of the app is available. Please update to continue."
+            )
+
             .setPositiveButton("Update") { dialog, _ ->
+
                 val packageName = "com.kaushalpanjee"
+
                 try {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$packageName")))
-                } catch (_: Exception) {
+
                     startActivity(
                         Intent(
                             Intent.ACTION_VIEW,
-                            Uri.parse("https://play.google.com/store/apps/details?id=$packageName&hl=en_IN")
+                            Uri.parse("market://details?id=$packageName")
+                        )
+                    )
+
+                } catch (_: Exception) {
+
+                    startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse(
+                                "https://play.google.com/store/apps/details?id=$packageName&hl=en_IN"
+                            )
                         )
                     )
                 }
+
                 dialog.dismiss()
             }
-            .setNegativeButton("Cancel") { dialog, _ -> dialog.dismiss() }
+
+            .setNegativeButton("Cancel") { dialog, _ ->
+                dialog.dismiss()
+            }
+
             .setCancelable(false)
+
             .show()
     }
 
+    // ---------------------------------------------------------
+    // SAVE USER CREATION API LOG
+    // ---------------------------------------------------------
+
     private fun saveUserCreationApiLog(response: Any?) {
+
         try {
+
             val gson = GsonBuilder()
                 .setPrettyPrinting()
                 .serializeNulls()
                 .create()
 
             val requestJson: JsonElement = try {
+
                 gson.fromJson(
                     userCreationRequestJson,
                     JsonElement::class.java
                 ) ?: JsonObject()
+
             } catch (e: Exception) {
+
                 JsonObject()
             }
 
@@ -588,17 +931,21 @@ class RegisterFragment : BaseFragment<FragmentRegisterBinding>(FragmentRegisterB
                     Context.MODE_PRIVATE
                 )
                 .edit()
-                .putString("user_creation_api_log", finalJson)
+                .putString(
+                    "user_creation_api_log",
+                    finalJson
+                )
                 .apply()
 
             finalJson.copyToClipboard(requireContext())
 
-            toastLong("User creation request and response saved and copied.")
+            toastLong(
+                "User creation request and response saved and copied."
+            )
 
         } catch (e: Exception) {
+
             e.printStackTrace()
         }
     }
 }
-
-
