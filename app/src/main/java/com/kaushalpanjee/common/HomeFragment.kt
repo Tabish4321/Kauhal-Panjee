@@ -1,5 +1,7 @@
 package com.kaushalpanjee.common
 
+import android.provider.Settings
+import androidx.activity.result.ActivityResultLauncher
 import Language
 import LanguageRead
 import android.annotation.SuppressLint
@@ -32,6 +34,7 @@ import android.text.style.StyleSpan
 import android.app.AlertDialog
 import android.app.Dialog
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
@@ -141,6 +144,19 @@ import com.kaushalpanjee.common.model.request.InsertAccountConsentRequest
 import com.kaushalpanjee.core.util.AESCryptography
 import com.kaushalpanjee.core.util.copyToClipboard
 import java.util.UUID
+import android.Manifest
+import android.content.Intent
+import com.kaushalpanjee.common.model.request.SaveShgMobReq
+import com.kaushalpanjee.common.model.request.getShgDetailsReq
+import com.kaushalpanjee.common.model.request.getShgReq
+import com.kaushalpanjee.common.model.response.ShgItem
+import com.kaushalpanjee.common.model.response.ShgMember
+import com.kaushalpanjee.common.model.response.shgMemberList
+import kotlin.collections.addAll
+import kotlin.compareTo
+import kotlin.text.clear
+import kotlin.text.mapNotNull
+import kotlin.text.orEmpty
 
 
 @AndroidEntryPoint
@@ -155,6 +171,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
     //Boolean Values
     private var isPersonalVisible = true
+    private var isShgMobVisible = true
     private var isAddressVisible = true
     private var isEducationalInfoVisible = true
     private var isEmploymentInfoVisible = true
@@ -241,6 +258,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
     private var totalPercentange = 0.0f
     private var previouslycompletedduring = ""
     private var personalStatus = ""
+    private var mobShgStatus = ""
     private var isPermanentStatus = ""
     private var educationalStatus = ""
     private var trainingStatus = ""
@@ -279,6 +297,11 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
     private var accLenghth = ""
     private var decryptMobileNo = ""
     private var decryptEmail = ""
+
+
+    private var userCandidateShgDetailsDetailsList: List<shgMemberList> = mutableListOf()
+
+
 
 
 
@@ -341,14 +364,59 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
     private lateinit var stateAdapter: ArrayAdapter<String>
     private lateinit var seccAdapter: SeccAdapter
 
+
+    // SHG dropdown
+    private val shgMobShgNames = arrayListOf<String>()
+    private val shgMobShgItems = arrayListOf<ShgItem>()
+    private lateinit var shgMobShgAdapter: ArrayAdapter<String>
+
+    private var selectedShgMobShgCode = ""
+    private var selectedShgMobShgName = ""
+
+    // SHG Member dropdown
+    private val shgMobMemberNames = arrayListOf<String>()
+    private val shgMobMemberItems = arrayListOf<ShgMember>()
+    private lateinit var shgMobMemberAdapter: ArrayAdapter<String>
+
+    private var selectedShgMobMemberId = 0L
+    private var selectedShgMobMemberName = ""
+
+
+
     private var state = ArrayList<String>()
     private var stateCode = ArrayList<String>()
+    private var stateShortNameList = ArrayList<String>()
     private var stateLgdCode = ArrayList<String>()
     private var selectedStateCodeItem = ""
     private var selectedStateLgdCodeItem = ""
+    private var selectedStateShortNameItem = ""
+    private var selectedShgCode = ""
     private var selectedStateItem = ""
     private var stateRegCode = ""
     private var bottomSheetDialog: BottomSheetDialog? = null
+
+
+
+    // Saved SHG member details for edit flow
+    private var savedShgMember: shgMemberList? = null
+
+    private var isShgEditFlow = false
+    private var isShgEditRequested = false
+
+    private var savedShgStateCode = ""
+    private var savedShgDistrictCode = ""
+    private var savedShgBlockCode = ""
+    private var savedShgGpCode = ""
+    private var savedShgVillageCode = ""
+
+    private var savedShgStateName = ""
+    private var savedShgDistrictName = ""
+    private var savedShgBlockName = ""
+    private var savedShgGpName = ""
+    private var savedShgName = ""
+    private var savedShgMemberName = ""
+    private var savedShgCode = ""
+    private var savedShgMemberId = ""
 
 
     // district var
@@ -450,11 +518,69 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
     private var unnatiFlag = ""
 
 
+
+    // ==========================================
+// MOBILIZED BY SHG MEMBER - STEP 1 VARIABLES
+// ==========================================
+
+    // State
+    private val shgMobStateList = mutableListOf<String>()
+    private val shgMobStateCodeList = mutableListOf<String>()
+    private val shgMobStateLgdCodeList = mutableListOf<String>()
+    private lateinit var shgMobStateAdapter: ArrayAdapter<String>
+
+    private var selectedShgMobStateName = ""
+    private var selectedShgMobStateCode = ""
+    private var selectedShgMobStateLgdCode = ""
+
+    // District
+    private val shgMobDistrictList = mutableListOf<String>()
+    private val shgMobDistrictCodeList = mutableListOf<String>()
+    private val shgMobDistrictLgdCodeList = mutableListOf<String>()
+    private lateinit var shgMobDistrictAdapter: ArrayAdapter<String>
+
+    private var selectedShgMobDistrictName = ""
+    private var selectedShgMobDistrictCode = ""
+    private var selectedShgMobDistrictLgdCode = ""
+
+    // Block
+    private val shgMobBlockList = mutableListOf<String>()
+    private val shgMobBlockCodeList = mutableListOf<String>()
+    private val shgMobBlockLgdCodeList = mutableListOf<String>()
+    private lateinit var shgMobBlockAdapter: ArrayAdapter<String>
+
+    private var selectedShgMobBlockName = ""
+    private var selectedShgMobBlockCode = ""
+    private var selectedShgMobBlockLgdCode = ""
+
+    // Gram Panchayat
+    private val shgMobGpList = mutableListOf<String>()
+    private val shgMobGpCodeList = mutableListOf<String>()
+    private val shgMobGpLgdCodeList = mutableListOf<String>()
+    private lateinit var shgMobGpAdapter: ArrayAdapter<String>
+
+    private var selectedShgMobGpName = ""
+    private var selectedShgMobGpCode = ""
+    private var selectedShgMobGpLgdCode = ""
+
+
+
+
     private var consentId: String? = null
     private var status: String? = null
 
     private var observingConsentId: String? = null
 
+    private val requestCameraPermission: ActivityResultLauncher<String> =
+        registerForActivityResult(
+            ActivityResultContracts.RequestPermission()
+        ) { isGranted: Boolean ->
+            if (isGranted) {
+                launchDocumentCamera()
+            } else {
+                showCameraPermissionDeniedDialog()
+            }
+        }
 
 // ============================================================
 // SAMIKSHA CONSENT RESULT LAUNCHER
@@ -632,6 +758,18 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
     private var decryptedUserName = ""
 
 
+    // Selected SHG details
+    private var selectedShgId: Long = 0L
+    private var selectedShgNameLocal: String = ""
+    private var selectedNicShgCode: String = ""
+
+    // Complete selected member object
+    private var selectedShgMember: ShgMember? = null
+
+
+
+
+
 
     private val takePicture =
         registerForActivityResult(
@@ -688,6 +826,17 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
 
         init()
+
+
+
+        setupShgMobDropdowns()
+        setupShgMobDropdownListeners()
+        setupShgMobListeners()
+        collectShgByBlockResponse()
+        collectShgDetailsResponse()
+        collectSaveSelectedShgMemberResponse()
+
+
         collectStateResponse()
         collectDistrictResponse()
         collectBlockResponse()
@@ -704,10 +853,10 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
         collectNregaValidateResponse()
         collectSendEmailOTPResponse()
         collectInsertConsentResponse()
-      //  bankDetails()
+        //  bankDetails()
         allResponseintrade()
 
-       // collectSectorResponse()
+        // collectSectorResponse()
 
         schemeListAdapter = ArrayAdapter(
             requireContext(),
@@ -720,13 +869,16 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
         collectUnnatiResponse()
 
+        // Register collector before API request so the response cannot be missed.
         commonViewModel.getCandidateDetailsAPI(
             CandidateReq(
                 BuildConfig.VERSION_NAME,
                 userPreferences.getUseID()
             ), AppUtil.getSavedTokenPreference(requireContext())
         )
+
         collectCandidateDetailsResponse()
+
 
         requireActivity().onBackPressedDispatcher.addCallback(
             viewLifecycleOwner,
@@ -983,7 +1135,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                     // INSERT / UPDATE BACKEND
                     // =================================================
 
-                val decryptAcNo =   AESCryptography.decryptIntoString(
+                    val decryptAcNo =   AESCryptography.decryptIntoString(
                         item.accountNumber,
                         AppConstant.Constants.ENCRYPT_KEY,
                         AppConstant.Constants.ENCRYPT_IV_KEY
@@ -1152,13 +1304,15 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
 
 
-                         /*   itemView.findViewById<TextView>(
-                                R.id.tvCheckConsentStatus
-                            ).setOnClickListener {
+                            /*   itemView.findViewById<TextView>(
+                                   R.id.tvCheckConsentStatus
+                               ).setOnClickListener {
 
+                                   //checkConsentStatus("d533adbb-629c-43ba-91b8-b5ef557b65f8")
+                                   //checkConsentStatus("96872b83-c2b1-483e-b6bc-0dc2bd9b64dd")
+                                   //checkConsentStatus("b02f6e6c-fa44-479a-8338-54c984f143f7")
 
-
-                            }*/
+                               }*/
 
 
 
@@ -1175,14 +1329,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                     item.consentId,
                                     item
                                 )
-
-                               // checkConsentStatus("2d84bcd3-b77a-457b-a718-1ca4f75eeb1b",item) //Ajit
-                              //  checkConsentStatus("1ba9c646-6168-4181-b069-af3ed21a963f",item) //Ajit
-                              //  checkConsentStatus("6fa70c59-7b01-4b92-9a39-4ebba3607068",item) //Ajit
-                              //  checkConsentStatus("ae83d22d-26be-49b8-9183-54c753d98695",item)// ravi
-                              // 3ec248a3-94e7-453e-9fb5-59515abb7dec
-                              // checkConsentStatus("b02f6e6c-fa44-479a-8338-54c984f143f7",item) //rahul
-
                             }
 
                         }
@@ -1215,6 +1361,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
     }
 
 
+
     private fun showConsentDialog(
         userId: String,
         mobile: String,
@@ -1232,31 +1379,36 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
         )
 
         val etMobile =
-            dialogView.findViewById<EditText>(
-                R.id.etMobile
-            )
+            dialogView.findViewById<EditText>(R.id.etMobile)
 
         val btnSubmit =
-            dialogView.findViewById<TextView>(
-                R.id.btnSubmitConsent
-            )
+            dialogView.findViewById<TextView>(R.id.btnSubmitConsent)
 
         val progressBar =
-            dialogView.findViewById<ProgressBar>(
-                R.id.progressBar
-            )
+            dialogView.findViewById<ProgressBar>(R.id.progressBar)
+
+        val btnClose =
+            dialogView.findViewById<ImageButton>(R.id.btnCloseConsent)
 
         etMobile.setText(mobile)
 
-        val dialog =
-            MaterialAlertDialogBuilder(requireContext())
-                .setView(dialogView)
-                .setCancelable(true)
-                .create()
+        // Create Dialog
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setView(dialogView)
+            .setCancelable(true)
+            .create()
 
         dialog.show()
 
+        // Outside touch se dialog close nahi hoga
+        dialog.setCanceledOnTouchOutside(false)
 
+        // Close icon click par dialog close hoga
+        btnClose.setOnClickListener {
+            dialog.dismiss()
+        }
+
+        // Submit Consent
         btnSubmit.setOnClickListener {
 
             val mobileNo =
@@ -1302,32 +1454,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
             // CREATE NEW CONSENT REQUEST
             // ====================================================
 
-           /* val request = ConsentRequest(
-
-                candidateId = "userId",
-              //  b02f6e6c-fa44-479a-8338-54c984f143f7
-                candidateName = "Rahul Pandey",
-
-                mobileNo = "9977418203",
-
-                userId = "123456",
-
-                fipId = "UBI-FIP",
-
-                bankName = "Union Bank Of India",
-
-                ifscCode = "UBIN0542148",
-
-                accountNumber = "421402010013093",
-
-                // New reference ID every time
-                referenceId = UUID.randomUUID().toString(),
-
-                email = email,
-
-                pan = pan
-            )*/
-
 
             val request = ConsentRequest(
 
@@ -1341,8 +1467,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
                 userId = userPreferences.getUseID(),
 
-             //   fipId = "KotakMahindraBank-FIP",
-                fipId = fipId,
+                fipId = fipId ,
                 bankName = bankName,
 
                 ifscCode = ifscCode,
@@ -1446,9 +1571,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                         "consentId=$id"
                     )
 
-                    "consentId=$id".copyToClipboard(requireContext())
-
-                    saveConsentResult(result,request.accountNumber)
+                    // "consentId=$id".copyToClipboard(requireContext())
 
                     Log.d(
                         "Samiksha",
@@ -1913,7 +2036,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
     }
 
     private fun allResponseintrade() {
-     //   setupTradeAdapter()
+        //   setupTradeAdapter()
         setupTradeSearch()
         collectTradeResponse()
 
@@ -1940,7 +2063,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
             binding.tvTradeItems.visibility = View.VISIBLE
             binding.tvTradeItems.text = selectedTradeNames.joinToString(",")
             selectedSectorCode = selectedSectorCodes.joinToString(",")
-             selectedTradeCode = selectedTradeCodes.joinToString(",")
+            selectedTradeCode = selectedTradeCodes.joinToString(",")
             selectedTrade = selectedTradeNames.joinToString(",")
         }
     }
@@ -2024,10 +2147,10 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
             AebasReq(
                 BuildConfig.VERSION_NAME,
                 userPreferences.getUseID()
-              //"2506415871"
+                //"2506415871"
             ))
 
-       collectAebasDetailsResponse()
+        collectAebasDetailsResponse()
 
 
 
@@ -2050,13 +2173,13 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
         collectSetionAndPerResponse()
 
         commonViewModel.getStateListApi()
-   /*     commonViewModel.getSectorListAPI(
-            SectorRequest(
-                BuildConfig.VERSION_NAME,
-                userPreferences.getUseID()
-            ), AppUtil.getSavedTokenPreference(requireContext())
-        )
-*/
+        /*     commonViewModel.getSectorListAPI(
+                 SectorRequest(
+                     BuildConfig.VERSION_NAME,
+                     userPreferences.getUseID()
+                 ), AppUtil.getSavedTokenPreference(requireContext())
+             )
+     */
 
 
     }
@@ -2449,13 +2572,13 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
         binding.spinnerHighestEducationNew.setAdapter(highestEducationAdapterNew)
 
         //Adapter state setting
-          stateAdapter = ArrayAdapter(
-              requireContext(),
-              android.R.layout.simple_spinner_dropdown_item,
-              state
-          )
+        stateAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_spinner_dropdown_item,
+            state
+        )
 
-          binding.spinnerState.setAdapter(stateAdapter)
+        binding.spinnerState.setAdapter(stateAdapter)
         //Secc Adapter Setting
 
 
@@ -2708,7 +2831,59 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
         binding.profileView.viewDetails.setText(R.string.view_profile)
 
 
+        binding.shgMobView.llTopShgMob.setOnClickListener {
+
+
+            if (isShgMobVisible && mobShgStatus.contains("0")) {
+
+
+                isShgMobVisible = false
+                binding.shgMobView.expandShgMob.visible()
+                binding.shgMobView.viewShgMob.visible()
+
+            }
+
+            else{
+
+                isShgMobVisible = true
+                binding.shgMobView.expandShgMob.gone()
+                binding.shgMobView.viewShgMob.gone()
+
+            }
+
+            if (mobShgStatus.contains("1"))
+
+            {
+
+                showYesNoDialog(
+                    context = requireContext(),  // Use your context here (e.g., `requireContext()` in fragments)
+                    title = "Confirmation",
+                    message = "Do you want to edit your personal info?",
+                    onYesClicked = {
+                        // Action for Yes button
+                        isShgMobVisible = false
+                        binding.shgMobView.expandShgMob.visible()
+                        binding.shgMobView.viewShgMob.visible()
+
+
+                        startSavedShgEditFlow()
+
+
+                    },
+                    onNoClicked = {
+
+                    }
+                )
+
+
+
+            }
+        }
+
+
+
         // open llTop by 1 change 0
+
 
 
         binding.llTopPersonal.setOnClickListener {
@@ -2719,7 +2894,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                 binding.personalExpand.visible()
                 binding.viewSecc.visible()
 
-            } else {
+            }
+            else {
                 isPersonalVisible = true
                 binding.personalExpand.gone()
                 binding.viewSecc.gone()
@@ -2892,18 +3068,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                 village.clear()
 
 
-                /* setDropdownValue(binding.spinnerStateSecc, selectedStateItem, state)
-                 setDropdownValue(binding.spinnerDistrictSecc, selectedDistrictItem, district)
-                 setDropdownValue(binding.spinnerBlockSecc, selectedBlockItem, block)
-                 setDropdownValue(binding.spinnerGpSecc, selectedGpItem, gp)
-                 setDropdownValue(binding.spinnerVillageSecc, selectedVillageItem, village)
-
-                 selectedSeccStateCodeItem = selectedStateCodeItem
-                 selectedSeccDistrictCodeItem = selectedDistrictCodeItem
-                 selectedSeccBlockCodeItem = selectedBlockCodeItem
-                 selectedSeccGpCodeItem = selectedGpCodeItem
-                 selectedSeccVillageCodeItem = selectedVillageCodeItem*/
-
             } else {
 
                 isSeccInfoVisible = true
@@ -3043,7 +3207,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
 
                                 lifecycleScope.launch {
-                                 //   district.clear()
+                                    //   district.clear()
 
                                     commonViewModel.getBlockListApi(
                                         x.permanentDistrictCode,
@@ -3051,8 +3215,8 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                         userPreferences.getUseID()
                                     )
                                     gpAdapter.notifyDataSetChanged()
-                                  //  binding.TvDisName.visible()
-                                  //  binding.spinnerAutoDistrict.gone()
+                                    //  binding.TvDisName.visible()
+                                    //  binding.spinnerAutoDistrict.gone()
                                     //binding.TvDisName.text = x.permanentDistrictName
 
 
@@ -3196,14 +3360,14 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                         ), AppUtil.getSavedTokenPreference(requireContext())
                                     )
                                     gpAdapter.notifyDataSetChanged()
-                                  //  binding.TvDisName.visible()
-                                 //   binding.spinnerAutoDistrict.gone()
+                                    //  binding.TvDisName.visible()
+                                    //   binding.spinnerAutoDistrict.gone()
                                     binding.llBlock.visibility = View.GONE
                                     binding.llGp.visibility = View.GONE
                                     binding.llVillage.visibility = View.GONE
                                     binding.llWard.visibility = View.VISIBLE
                                     binding.llUlb.visibility = View.VISIBLE
-                              //      binding.TvDisName.text = x.permanentDistrictName
+                                    //      binding.TvDisName.text = x.permanentDistrictName
 
 
                                     setDropdownValue(
@@ -3614,7 +3778,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
                         for (x in userCandidateTrainingDetailsList) {
                             val recievedTrainingBeforeStatus = x.isPreTraining
-                           // val heardStatus = x.hearedAboutScheme
+                            // val heardStatus = x.hearedAboutScheme
 
                             // Set the UI based on conditions
                             handleStatus(
@@ -3634,7 +3798,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                             traingBeforeStatus = x.isPreTraining
                             selectedPrevCompleteTraining = x.preCompTraining
                             previousTrainingDuration = x.compTrainingDuration
-                           // haveUHeardStatus = x.hearedAboutScheme
+                            // haveUHeardStatus = x.hearedAboutScheme
                             //selectedHeardABoutItem = x.hearedFrom
                             selectedSector = x.sectorName
                             selectedTrade = x.trade
@@ -4844,7 +5008,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
 
 //  ADD BUTTON (OUTSIDE spinner listener)
-      //  binding.bankingView.expandBanking.gone() // default hidden
+        //  binding.bankingView.expandBanking.gone() // default hidden
 
         binding.bankingView.btnAddBank.setOnClickListener {
             if (binding.bankingView.llBankContainer.visibility == View.VISIBLE) {
@@ -5753,7 +5917,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
             // Join the selected options into a comma-separated string
             selectedPrevCompleteTraining = selectedOptions.joinToString(", ")
-          //  traingBeforeStatus
+            //  traingBeforeStatus
             previousTrainingDuration = binding.tvClickPreviouslycompletedduring.text.toString()
 
 
@@ -5772,14 +5936,14 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                 BuildConfig.VERSION_NAME,
                 userPreferences.getUseID(),
                 AppUtil.getAndroidId(requireContext()),
-               "6",
-                 traingBeforeStatus,
-                 selectedPrevCompleteTraining,
-                 previousTrainingDuration,
+                "6",
+                traingBeforeStatus,
+                selectedPrevCompleteTraining,
+                previousTrainingDuration,
                 selectedSectorCode,
                 selectedTrade,
-                 selectedTradeCode,
-                 selectedSchemeItem
+                selectedTradeCode,
+                selectedSchemeItem
             )
 
             commonViewModel.insertTrainingAPI(
@@ -5895,20 +6059,20 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
         binding.btnEIddressSubmit.setOnClickListener {
 
             commonViewModel.insertEducationAPI(
-                    EducationalInsertReq(
-                        BuildConfig.VERSION_NAME,
-                        userPreferences.getUseID(),
-                        AppUtil.getAndroidId(requireContext()),
-                        "4",
-                        highestEducationDate,
-                        result.toString(),
-                        selectedTechEducationItemCode,
-                        selectedTechEducationDomainCode,
-                        selectedHighestEducationItem
-                    )  ,
-                    AppUtil.getSavedTokenPreference(requireContext())
-                )
-                collectInsertEducationalResponse()
+                EducationalInsertReq(
+                    BuildConfig.VERSION_NAME,
+                    userPreferences.getUseID(),
+                    AppUtil.getAndroidId(requireContext()),
+                    "4",
+                    highestEducationDate,
+                    result.toString(),
+                    selectedTechEducationItemCode,
+                    selectedTechEducationDomainCode,
+                    selectedHighestEducationItem
+                )  ,
+                AppUtil.getSavedTokenPreference(requireContext())
+            )
+            collectInsertEducationalResponse()
 
         }
 
@@ -6975,13 +7139,26 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                 state.clear()
                                 stateCode.clear()
                                 stateLgdCode.clear()
+                                stateShortNameList.clear()
+
+                                shgMobStateList.clear()
+                                shgMobStateCodeList.clear()
+                                shgMobStateLgdCodeList.clear()
 
                                 for (x in stateList) {
                                     state.add(x.stateName)
                                     statePer.add(x.stateName)
                                     stateCode.add(x.stateCode) // Replace with actual field
+                                    stateShortNameList.add(x.stateShortName) // Replace with actual field
                                     stateLgdCode.add(x.lgdStateCode) // Replace with actual field
+
+                                    shgMobStateList.add(x.stateName)
+                                    shgMobStateCodeList.add(x.stateCode)
+                                    shgMobStateLgdCodeList.add(x.lgdStateCode)
                                 }
+                                shgMobStateAdapter.notifyDataSetChanged()
+                                Log.d("SHG_EDIT", "State API success. State count=${shgMobStateList.size}")
+                                if (isShgEditFlow) restoreSavedShgState()
 
                                 //     stateAdapter.notifyDataSetChanged()
                             } else if (getStateResponse.responseCode == 301) {
@@ -7019,10 +7196,18 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                 district.clear()
                                 districtCode.clear()
 
+                                shgMobDistrictList.clear()
+                                shgMobDistrictCodeList.clear()
+                                shgMobDistrictLgdCodeList.clear()
+
                                 for (x in districtList) {
                                     district.add(x.districtName)
                                     districtCode.add(x.districtCode)
                                     districtLgdCode.add(x.lgdDistrictCode)
+
+                                    shgMobDistrictList.add(x.districtName)
+                                    shgMobDistrictCodeList.add(x.districtCode)
+                                    shgMobDistrictLgdCodeList.add(x.lgdDistrictCode)
                                 }
 
 
@@ -7033,6 +7218,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                     districtAdapter.notifyDataSetChanged()
                                     districtSeccAdapter.notifyDataSetChanged()
                                     districtPresentAdapter.notifyDataSetChanged()
+                                    shgMobDistrictAdapter.notifyDataSetChanged()
+                                    Log.d("SHG_EDIT", "District API success. District count=${shgMobDistrictList.size}")
+                                    if (isShgEditFlow) restoreSavedShgDistrict()
 
                                 }
                             } else if (getDistrictResponse.responseCode == 301) {
@@ -7075,14 +7263,23 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                 blockPer.clear()
                                 blockCode.clear()
                                 blockLgdCode.clear()
+                                shgMobBlockList.clear()
+                                shgMobBlockCodeList.clear()
+                                shgMobBlockLgdCodeList.clear()
 
                                 for (x in blockList) {
                                     block.add(x.blockName)
                                     blockPer.add(x.blockName)
                                     blockCode.add(x.blockCode) // Replace with actual field
                                     blockLgdCode.add(x.lgdBlockCode) // Replace with actual field
+                                    shgMobBlockList.add(x.blockName)
+                                    shgMobBlockCodeList.add(x.blockCode)
+                                    shgMobBlockLgdCodeList.add(x.lgdBlockCode)
                                 }
                                 blockAdapter.notifyDataSetChanged()
+                                shgMobBlockAdapter.notifyDataSetChanged()
+                                Log.d("SHG_EDIT", "Block API success. Block count=${shgMobBlockList.size}")
+                                if (isShgEditFlow) restoreSavedShgBlock()
                             } else if (getBlockResponse.responseCode == 301) {
                                 showSnackBar("Please Update from PlayStore")
                             } else if (getBlockResponse.responseCode == 303) {
@@ -7125,14 +7322,25 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                 gpPer.clear()
                                 gpCode.clear()
                                 gpLgdCode.clear()
+                                shgMobGpList.clear()
+                                shgMobGpCodeList.clear()
+                                shgMobGpLgdCodeList.clear()
 
                                 for (x in gpList) {
                                     gp.add(x.gpName)
                                     gpPer.add(x.gpName)
                                     gpCode.add(x.gpCode) // Replace with actual field
                                     gpLgdCode.add(x.lgdGpCode) // Replace with actual field
+                                    shgMobGpList.add(x.gpName)
+                                    shgMobGpCodeList.add(x.gpCode)
+                                    shgMobGpLgdCodeList.add(x.lgdGpCode)
                                 }
                                 blockAdapter.notifyDataSetChanged()
+                                gpAdapter.notifyDataSetChanged()
+                                shgMobGpAdapter.notifyDataSetChanged()
+                                Log.d("SHG_EDIT", "GP API success. GP count=${shgMobGpList.size}")
+                                if (isShgEditFlow) restoreSavedShgGp()
+
                             } else if (getGpResponse.responseCode == 301) {
                                 showSnackBar("Please Update from PlayStore")
                             } else if (getGpResponse.responseCode == 401) {
@@ -7263,7 +7471,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                         for (x in userAadhaarDetailsList) {
 
                                             // Decrypt Aadhaar Details
-                                             decryptedUserName =
+                                            decryptedUserName =
                                                 AESCryptography.decryptIntoString(
                                                     x.userName,
                                                     AppConstant.Constants.ENCRYPT_KEY,
@@ -7341,7 +7549,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                             selectedSeccStateItem = x.regState
                                             selectedStateCodeItem = x.regStateCode
                                             selectedSeccStateCodeItem = x.regStateCode
-                                           // binding.TvSpinnerStateName.text = x.regState
+                                            // binding.TvSpinnerStateName.text = x.regState
 
                                             setDropdownValue(
                                                 binding.spinnerState,
@@ -7632,7 +7840,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                     employmentStatus = x.employmentStatus.toString()
                                     bankingStatus = x.bankingStatus.toString()
                                     totalPercentange = x.totalPercentage
-
+                                    mobShgStatus = x.shgSectionStatus.orEmpty()
                                     val decAadhaar = AESCryptography.decryptIntoString(x.aadhaarEnc,AppConstant.Constants.ENCRYPT_KEY,AppConstant.Constants.ENCRYPT_IV_KEY)
 
                                     sha512Aadhar =  AppUtil.sha512Hash(decAadhaar)
@@ -7742,6 +7950,18 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
                                 }
 
+                                if (mobShgStatus.contains("1")) {
+
+                                    binding.shgMobView.tvNew.setDrawable(
+                                        null, null,
+                                        AppCompatResources.getDrawable(
+                                            requireContext(),
+                                            R.drawable.ic_verified
+                                        ), null
+                                    )
+
+                                }
+
                                 if (bankingStatus.contains("1")) {
 
                                     binding.bankingView.tvBanking.setDrawable(
@@ -7765,7 +7985,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                 )
 
                             }
-                             else {
+                            else {
                                 showSnackBar("Something went wrong")
                             }
                         } ?: showSnackBar("Internal Server Error")
@@ -8060,11 +8280,24 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
     }
 
     private fun openCameraForDocument(purpose: String) {
-
         currentRequestPurpose = purpose
 
+        if (
+            ContextCompat.checkSelfPermission(
+                requireContext(),
+                Manifest.permission.CAMERA
+            ) == PackageManager.PERMISSION_GRANTED
+        ) {
+            launchDocumentCamera()
+        } else {
+            requestCameraPermission.launch(Manifest.permission.CAMERA)
+        }
+    }
+    private fun launchDocumentCamera() {
         val file = File(
-            requireContext().getExternalFilesDir(Environment.DIRECTORY_PICTURES),
+            requireContext().getExternalFilesDir(
+                Environment.DIRECTORY_PICTURES
+            ),
             "captured_image.jpg"
         )
 
@@ -8076,7 +8309,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
 
         takePicture.launch(cameraImageUri)
     }
-
     // Select Image from Gallery
     private fun openGalleryForDocument(purpose: String) {
 
@@ -8503,6 +8735,21 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                         userCandidateBankDetailsList =
                                             getCandidateDetailsAPI.bankList
 
+                                        // SHG member data returned by Candidate Details API.
+                                        userCandidateShgDetailsDetailsList =
+                                            getCandidateDetailsAPI.shgMemberList
+
+                                        Log.d(
+                                            "SHG_EDIT",
+                                            "Candidate SHG saved records = ${userCandidateShgDetailsDetailsList.size}"
+                                        )
+
+                                        // If user tapped Edit before Candidate Details finished loading,
+                                        // resume the edit flow now that saved SHG data is available.
+                                        if (isShgEditRequested) {
+                                            isShgEditRequested = false
+                                            startSavedShgEditFlow()
+                                        }
 
                                         for (x in userCandidatePersonalDetailsList) {
                                             userCandidatePersonalDetailsList2 = x.personaldetails
@@ -9284,8 +9531,1095 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
     }
 
 
+    private fun showCameraPermissionDeniedDialog() {
+        val shouldShowRationale =
+            shouldShowRequestPermissionRationale(
+                Manifest.permission.CAMERA
+            )
 
+        AlertDialog.Builder(requireContext())
+            .setTitle("Camera Permission Required")
+            .setMessage(
+                "Camera permission is required to capture the document. Please allow camera access."
+            )
+            .setPositiveButton(
+                if (shouldShowRationale) "Allow Camera" else "Open Settings"
+            ) { _, _ ->
+                if (shouldShowRationale) {
+                    requestCameraPermission.launch(
+                        Manifest.permission.CAMERA
+                    )
+                } else {
+                    val intent = Intent(
+                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts(
+                            "package",
+                            requireContext().packageName,
+                            null
+                        )
+                    )
+                    startActivity(intent)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+
+
+
+    // SHG EDIT: restore saved values in the same API order as manual selection.
+    // Existing manual selection listeners and API collectors are retained.
+    private fun startSavedShgEditFlow() {
+        // Candidate Details API may still be in progress when Edit is tapped.
+        // Request it again and continue automatically from its collector.
+        if (userCandidateShgDetailsDetailsList.isEmpty()) {
+            isShgEditRequested = true
+            isShgEditFlow = true
+            Log.d("SHG_EDIT", "Saved SHG data empty. Calling Candidate Details API again")
+            commonViewModel.getCandidateDetailsAPI(
+                CandidateReq(
+                    BuildConfig.VERSION_NAME,
+                    userPreferences.getUseID()
+                ),
+                AppUtil.getSavedTokenPreference(requireContext())
+            )
+            return
+        }
+
+        val saved = userCandidateShgDetailsDetailsList.firstOrNull()
+        if (saved == null) {
+            isShgEditFlow = false
+            showSnackBar("Saved SHG member details not available")
+            return
+        }
+        savedShgMember = saved
+        savedShgStateCode = saved.memberStateCode?.toString().orEmpty().trim()
+        savedShgDistrictCode = saved.memberDistrictCode?.toString().orEmpty().trim()
+        savedShgBlockCode = saved.memberBlockCode?.toString().orEmpty().trim()
+        savedShgGpCode = saved.memberPanchayatCode?.toString().orEmpty().trim()
+        savedShgVillageCode = saved.memberVillageCode?.toString().orEmpty().trim()
+        savedShgStateName = saved.memberStateName?.toString().orEmpty().trim()
+        savedShgDistrictName = saved.memberDistrictName?.toString().orEmpty().trim()
+        savedShgBlockName = saved.memberBlockName?.toString().orEmpty().trim()
+        savedShgGpName = saved.memberGramPanchayatName?.toString().orEmpty().trim()
+        savedShgName = saved.shgName?.toString().orEmpty().trim()
+        savedShgMemberName = saved.memberName?.toString().orEmpty().trim()
+        savedShgCode = saved.shgCode?.toString().orEmpty().trim()
+        savedShgMemberId = saved.memberId?.toString().orEmpty().trim()
+        isShgEditFlow = true
+
+        Log.d(
+            "SHG_EDIT",
+            "Starting cascade: state=$savedShgStateCode, district=$savedShgDistrictCode, " +
+                    "block=$savedShgBlockCode, gp=$savedShgGpCode, shg=$savedShgCode, member=$savedShgMemberId"
+        )
+
+        // State list is the first dependency. The remaining APIs are called
+        // automatically from their respective response collectors.
+        if (shgMobStateList.isNotEmpty()) {
+            restoreSavedShgState()
+        } else {
+            Log.d("SHG_EDIT", "Calling State List API")
+            commonViewModel.getStateListApi()
+        }
+    }
+
+    private fun savedIndex(codes: List<String>, code: String, names: List<String>, name: String): Int {
+        val byCode = if (code.isBlank()) -1 else codes.indexOfFirst { it.trim() == code }
+        return if (byCode >= 0) byCode else if (name.isNotBlank())
+            names.indexOfFirst { it.trim().equals(name, ignoreCase = true) } else -1
+    }
+
+    private fun stopSavedShgEdit(step: String) {
+        isShgEditFlow = false
+        Log.w("SHG_EDIT", "Saved $step not found in API response")
+        showSnackBar("Saved $step not found. Please select manually")
+    }
+
+    private fun restoreSavedShgState() {
+        val i = savedIndex(shgMobStateCodeList, savedShgStateCode, shgMobStateList, savedShgStateName)
+        if (i < 0) return stopSavedShgEdit("State")
+        selectedShgMobStateName = shgMobStateList[i]
+        selectedShgMobStateCode = shgMobStateCodeList[i]
+        selectedShgMobStateLgdCode = shgMobStateLgdCodeList[i]
+        selectedStateShortNameItem = stateShortNameList.getOrElse(i) { savedShgMember?.stateShortName.orEmpty() }
+        binding.shgMobView.spinnerShgMobState.setText(selectedShgMobStateName, false)
+        Log.d("SHG_EDIT", "Calling District API with stateCode=$selectedShgMobStateCode")
+        commonViewModel.getDistrictListApi(
+            selectedShgMobStateCode,
+            AppUtil.getSavedTokenPreference(requireContext()),
+            userPreferences.getUseID()
+        )
+    }
+
+    private fun restoreSavedShgDistrict() {
+        val i = savedIndex(shgMobDistrictCodeList, savedShgDistrictCode, shgMobDistrictList, savedShgDistrictName)
+        if (i < 0) return stopSavedShgEdit("District")
+        selectedShgMobDistrictName = shgMobDistrictList[i]
+        selectedShgMobDistrictCode = shgMobDistrictCodeList[i]
+        selectedShgMobDistrictLgdCode = shgMobDistrictLgdCodeList[i]
+        binding.shgMobView.spinnerShgMobDistrict.setText(selectedShgMobDistrictName, false)
+        Log.d("SHG_EDIT", "Calling Block API with districtCode=$selectedShgMobDistrictCode")
+        commonViewModel.getBlockListApi(
+            selectedShgMobDistrictCode,
+            AppUtil.getSavedTokenPreference(requireContext()),
+            userPreferences.getUseID()
+        )
+    }
+
+    private fun restoreSavedShgBlock() {
+        val i = savedIndex(shgMobBlockCodeList, savedShgBlockCode, shgMobBlockList, savedShgBlockName)
+        if (i < 0) return stopSavedShgEdit("Block")
+        selectedShgMobBlockName = shgMobBlockList[i]
+        selectedShgMobBlockCode = shgMobBlockCodeList[i]
+        selectedShgMobBlockLgdCode = shgMobBlockLgdCodeList[i]
+        binding.shgMobView.spinnerShgMobBlock.setText(selectedShgMobBlockName, false)
+        Log.d("SHG_EDIT", "Calling GP API with blockCode=$selectedShgMobBlockCode")
+        commonViewModel.getGpListApi(
+            selectedShgMobBlockCode,
+            AppUtil.getSavedTokenPreference(requireContext()),
+            userPreferences.getUseID()
+        )
+    }
+
+    private fun restoreSavedShgGp() {
+        val i = savedIndex(shgMobGpCodeList, savedShgGpCode, shgMobGpList, savedShgGpName)
+        if (i < 0) return stopSavedShgEdit("Gram Panchayat")
+        selectedShgMobGpName = shgMobGpList[i]
+        selectedShgMobGpCode = shgMobGpCodeList[i]
+        selectedShgMobGpLgdCode = shgMobGpLgdCodeList[i]
+        binding.shgMobView.spinnerShgMobGp.setText(selectedShgMobGpName, false)
+        Log.d(
+            "SHG_EDIT",
+            "Calling SHG API with stateShortName=${selectedStateShortNameItem.lowercase()}, " +
+                    "blockLGD=$selectedShgMobBlockLgdCode, gpLGD=$selectedShgMobGpLgdCode"
+        )
+        commonViewModel.getShgByBlock(
+            header = AppUtil.getSavedTokenPreference(requireContext()),
+            getShgReq = getShgReq(BuildConfig.VERSION_NAME,
+                selectedStateShortNameItem.trim().lowercase(),
+                selectedShgMobBlockLgdCode, selectedShgMobGpLgdCode)
+        )
+    }
+
+    private fun restoreSavedShg() {
+        val i = shgMobShgItems.indexOfFirst {
+            (savedShgCode.isNotBlank() && it.code.orEmpty().trim() == savedShgCode) ||
+                    (savedShgCode.isBlank() && it.name.orEmpty().trim().equals(savedShgName, true))
+        }
+        if (i < 0) return stopSavedShgEdit("SHG")
+        val shg = shgMobShgItems[i]
+        selectedShgMobShgCode = shg.code.orEmpty().trim()
+        selectedShgCode = selectedShgMobShgCode
+        selectedShgMobShgName = shg.name.orEmpty().trim()
+        selectedShgNameLocal = shg.shgNameLocal.orEmpty()
+        binding.shgMobView.spinnerShg.setText(selectedShgMobShgName, false)
+        commonViewModel.getShgDetails(
+            header = AppUtil.getSavedTokenPreference(requireContext()),
+            getShgDetailsReq = getShgDetailsReq(BuildConfig.VERSION_NAME,
+                selectedStateShortNameItem.trim().lowercase(), selectedShgMobShgCode)
+        )
+    }
+
+    private fun restoreSavedShgMember() {
+        val i = shgMobMemberItems.indexOfFirst {
+            (savedShgMemberId.isNotBlank() && it.member_id?.toString() == savedShgMemberId) ||
+                    (savedShgMemberId.isBlank() && it.member_name.orEmpty().trim().equals(savedShgMemberName, true))
+        }
+        if (i < 0) return stopSavedShgEdit("SHG Member")
+        val member = shgMobMemberItems[i]
+        selectedShgMember = member
+        selectedShgMobMemberId = member.member_id ?: 0L
+        selectedShgMobMemberName = member.member_name.orEmpty().trim()
+        binding.shgMobView.spinnerShgMember.setText(selectedShgMobMemberName, false)
+        binding.shgMobView.btnShgMobSubmit.isEnabled = selectedShgMobMemberId > 0L
+        isShgEditFlow = false
+    }
+
+    private fun setupShgMobDropdowns() {
+
+        shgMobStateAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            shgMobStateList
+        )
+        binding.shgMobView.spinnerShgMobState.setAdapter(shgMobStateAdapter)
+
+        shgMobDistrictAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            shgMobDistrictList
+        )
+        binding.shgMobView.spinnerShgMobDistrict.setAdapter(shgMobDistrictAdapter)
+
+        shgMobBlockAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            shgMobBlockList
+        )
+        binding.shgMobView.spinnerShgMobBlock.setAdapter(shgMobBlockAdapter)
+
+        shgMobGpAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            shgMobGpList
+        )
+        binding.shgMobView.spinnerShgMobGp.setAdapter(shgMobGpAdapter)
+
+        // SHG and SHG Member API will be connected in Step 2.
+        binding.shgMobView.spinnerShg.setText("", false)
+        binding.shgMobView.spinnerShgMember.setText("", false)
+
+
+        shgMobShgAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            shgMobShgNames
+        )
+        binding.shgMobView.spinnerShg.setAdapter(shgMobShgAdapter)
+
+        shgMobMemberAdapter = ArrayAdapter(
+            requireContext(),
+            android.R.layout.simple_dropdown_item_1line,
+            shgMobMemberNames
+        )
+        binding.shgMobView.spinnerShgMember.setAdapter(shgMobMemberAdapter)
+
+        binding.shgMobView.spinnerShg.setText("", false)
+        binding.shgMobView.spinnerShgMember.setText("", false)
+
+        binding.shgMobView.spinnerShg.isEnabled = false
+        binding.shgMobView.spinnerShgMember.isEnabled = false
+        binding.shgMobView.btnShgMobSubmit.isEnabled = false
+    }
+    private fun clearShgAndMemberSelection() {
+        // Reset selected SHG values
+        selectedShgMobShgCode = ""
+        selectedShgMobShgName = ""
+        selectedShgCode = ""
+        selectedShgNameLocal = ""
+        selectedShgId = 0L
+        selectedNicShgCode = ""
+
+        // Reset selected member values
+        selectedShgMobMemberId = 0L
+        selectedShgMobMemberName = ""
+        selectedShgMember = null
+
+        // Clear SHG list and visible value
+        shgMobShgItems.clear()
+        shgMobShgNames.clear()
+        shgMobShgAdapter.notifyDataSetChanged()
+        binding.shgMobView.spinnerShg.setText("", false)
+        binding.shgMobView.spinnerShg.isEnabled = false
+
+        // Clear member list and visible value
+        shgMobMemberItems.clear()
+        shgMobMemberNames.clear()
+        shgMobMemberAdapter.notifyDataSetChanged()
+        binding.shgMobView.spinnerShgMember.setText("", false)
+        binding.shgMobView.spinnerShgMember.isEnabled = false
+
+        // User must select a new member before submitting
+        binding.shgMobView.btnShgMobSubmit.isEnabled = false
+
+        Log.d("SHG_MOBILIZED", "SHG and Member dropdowns cleared after location change")
+    }
+
+    private fun setupShgMobDropdownListeners() {
+
+        // =====================================
+        // STATE SELECTION
+        // =====================================
+
+        binding.shgMobView.spinnerShgMobState.setOnItemClickListener { parent, _, position, _ ->
+            isShgEditFlow = false
+
+            if (position !in shgMobStateList.indices) return@setOnItemClickListener
+
+            // Any location change invalidates the previous SHG/member selection.
+            clearShgAndMemberSelection()
+
+            selectedShgMobStateName = parent.getItemAtPosition(position).toString()
+            selectedShgMobStateCode = shgMobStateCodeList[position]
+            selectedShgMobStateLgdCode = shgMobStateLgdCodeList[position]
+            selectedStateShortNameItem = stateShortNameList[position]
+
+            // Clear dependent selections
+            selectedShgMobDistrictName = ""
+            selectedShgMobDistrictCode = ""
+            selectedShgMobDistrictLgdCode = ""
+
+            selectedShgMobBlockName = ""
+            selectedShgMobBlockCode = ""
+            selectedShgMobBlockLgdCode = ""
+
+            selectedShgMobGpName = ""
+            selectedShgMobGpCode = ""
+            selectedShgMobGpLgdCode = ""
+
+            binding.shgMobView.spinnerShgMobDistrict.setText("", false)
+            binding.shgMobView.spinnerShgMobBlock.setText("", false)
+            binding.shgMobView.spinnerShgMobGp.setText("", false)
+
+            shgMobDistrictList.clear()
+            shgMobDistrictCodeList.clear()
+            shgMobDistrictLgdCodeList.clear()
+            shgMobDistrictAdapter.notifyDataSetChanged()
+
+            shgMobBlockList.clear()
+            shgMobBlockCodeList.clear()
+            shgMobBlockLgdCodeList.clear()
+            shgMobBlockAdapter.notifyDataSetChanged()
+
+            shgMobGpList.clear()
+            shgMobGpCodeList.clear()
+            shgMobGpLgdCodeList.clear()
+            shgMobGpAdapter.notifyDataSetChanged()
+
+            // Existing District API
+            commonViewModel.getDistrictListApi(
+                selectedShgMobStateCode,
+                AppUtil.getSavedTokenPreference(requireContext()),
+                userPreferences.getUseID()
+            )
+
+            Log.d(
+                "SHG_MOBILIZED",
+                "State: $selectedShgMobStateName | Code: $selectedShgMobStateCode | LGD: $selectedShgMobStateLgdCode"
+            )
+        }
+
+
+        // =====================================
+        // DISTRICT SELECTION
+        // =====================================
+
+        binding.shgMobView.spinnerShgMobDistrict.setOnItemClickListener { parent, _, position, _ ->
+            isShgEditFlow = false
+
+            if (position !in shgMobDistrictList.indices) return@setOnItemClickListener
+
+            // Any location change invalidates the previous SHG/member selection.
+            clearShgAndMemberSelection()
+
+            selectedShgMobDistrictName = parent.getItemAtPosition(position).toString()
+            selectedShgMobDistrictCode = shgMobDistrictCodeList[position]
+            selectedShgMobDistrictLgdCode = shgMobDistrictLgdCodeList[position]
+
+            // Clear dependent selections
+            selectedShgMobBlockName = ""
+            selectedShgMobBlockCode = ""
+            selectedShgMobBlockLgdCode = ""
+
+            selectedShgMobGpName = ""
+            selectedShgMobGpCode = ""
+            selectedShgMobGpLgdCode = ""
+
+            binding.shgMobView.spinnerShgMobBlock.setText("", false)
+            binding.shgMobView.spinnerShgMobGp.setText("", false)
+
+            shgMobBlockList.clear()
+            shgMobBlockCodeList.clear()
+            shgMobBlockLgdCodeList.clear()
+            shgMobBlockAdapter.notifyDataSetChanged()
+
+            shgMobGpList.clear()
+            shgMobGpCodeList.clear()
+            shgMobGpLgdCodeList.clear()
+            shgMobGpAdapter.notifyDataSetChanged()
+
+            // Existing Block API
+            commonViewModel.getBlockListApi(
+                selectedShgMobDistrictCode,
+                AppUtil.getSavedTokenPreference(requireContext()),
+                userPreferences.getUseID()
+            )
+
+            Log.d(
+                "SHG_MOBILIZED",
+                "District: $selectedShgMobDistrictName | Code: $selectedShgMobDistrictCode | LGD: $selectedShgMobDistrictLgdCode"
+            )
+        }
+
+
+        // =====================================
+        // BLOCK SELECTION
+        // =====================================
+
+        binding.shgMobView.spinnerShgMobBlock.setOnItemClickListener { parent, _, position, _ ->
+            isShgEditFlow = false
+
+            if (position !in shgMobBlockList.indices) return@setOnItemClickListener
+
+            // Any location change invalidates the previous SHG/member selection.
+            clearShgAndMemberSelection()
+
+            selectedShgMobBlockName = parent.getItemAtPosition(position).toString()
+            selectedShgMobBlockCode = shgMobBlockCodeList[position]
+            selectedShgMobBlockLgdCode = shgMobBlockLgdCodeList[position]
+
+            // Clear dependent GP
+            selectedShgMobGpName = ""
+            selectedShgMobGpCode = ""
+            selectedShgMobGpLgdCode = ""
+
+            binding.shgMobView.spinnerShgMobGp.setText("", false)
+
+            shgMobGpList.clear()
+            shgMobGpCodeList.clear()
+            shgMobGpLgdCodeList.clear()
+            shgMobGpAdapter.notifyDataSetChanged()
+
+            // Existing GP API
+            commonViewModel.getGpListApi(
+                selectedShgMobBlockCode,
+                AppUtil.getSavedTokenPreference(requireContext()),
+                userPreferences.getUseID()
+            )
+
+            Log.d(
+                "SHG_MOBILIZED",
+                "Block: $selectedShgMobBlockName | Code: $selectedShgMobBlockCode | LGD: $selectedShgMobBlockLgdCode"
+            )
+        }
+
+        // GRAM PANCHAYAT SELECTION
+        binding.shgMobView.spinnerShgMobGp.setOnItemClickListener { parent, _, position, _ ->
+            isShgEditFlow = false
+
+            if (position !in shgMobGpList.indices) {
+                return@setOnItemClickListener
+            }
+
+            // Any location change invalidates the previous SHG/member selection.
+            clearShgAndMemberSelection()
+
+            selectedShgMobGpName = parent.getItemAtPosition(position).toString()
+            selectedShgMobGpCode = shgMobGpCodeList[position]
+            selectedShgMobGpLgdCode = shgMobGpLgdCodeList[position]
+
+            // Reset selected SHG and member data
+            selectedShgMobShgCode = ""
+            selectedShgMobShgName = ""
+            selectedShgCode = ""
+
+            selectedShgId = 0L
+            selectedShgNameLocal = ""
+            selectedNicShgCode = ""
+
+            selectedShgMobMemberId = 0L
+            selectedShgMobMemberName = ""
+            selectedShgMember = null
+
+            // Clear SHG dropdown
+            shgMobShgItems.clear()
+            shgMobShgNames.clear()
+            shgMobShgAdapter.notifyDataSetChanged()
+
+            binding.shgMobView.spinnerShg.setText("", false)
+            binding.shgMobView.spinnerShg.isEnabled = false
+
+            // Clear member dropdown
+            shgMobMemberItems.clear()
+            shgMobMemberNames.clear()
+            shgMobMemberAdapter.notifyDataSetChanged()
+
+            binding.shgMobView.spinnerShgMember.setText("", false)
+            binding.shgMobView.spinnerShgMember.isEnabled = false
+
+            binding.shgMobView.btnShgMobSubmit.isEnabled = false
+
+            if (
+                selectedStateShortNameItem.isNotBlank() &&
+                selectedShgMobBlockLgdCode.isNotBlank() &&
+                selectedShgMobGpLgdCode.isNotBlank()
+            ) {
+
+                commonViewModel.getShgByBlock(
+                    header = AppUtil.getSavedTokenPreference(requireContext()),
+                    getShgReq = getShgReq(
+                        appVersion = BuildConfig.VERSION_NAME,
+                        stateShortName = selectedStateShortNameItem.trim().lowercase(),
+                        blockCode = selectedShgMobBlockLgdCode,
+                        gpCode = selectedShgMobGpLgdCode
+                    )
+                )
+
+            } else {
+                showSnackBar("Please select valid State, Block and Gram Panchayat")
+            }
+
+            Log.d(
+                "SHG_MOBILIZED",
+                "State=${selectedStateShortNameItem}, " +
+                        "Block=${selectedShgMobBlockLgdCode}, " +
+                        "GP=${selectedShgMobGpLgdCode}"
+            )
+        }
+    }
+
+
+    // ============================================
+// COLLECT SHG LIST RESPONSE
+// ============================================
+
+    private fun collectShgByBlockResponse() {
+
+        viewLifecycleOwner.lifecycleScope.launch {
+
+            commonViewModel.shgByBlock.collectLatest { result ->
+
+                when (result) {
+
+                    is Resource.Loading -> {
+
+                        showProgressBar()
+
+                        binding.shgMobView.spinnerShg.isEnabled = false
+                    }
+
+                    is Resource.Error -> {
+
+                        hideProgressBar()
+
+                        shgMobShgItems.clear()
+                        shgMobShgNames.clear()
+
+                        shgMobShgAdapter.notifyDataSetChanged()
+
+                        binding.shgMobView.spinnerShg.setText("", false)
+                        binding.shgMobView.spinnerShg.isEnabled = false
+
+                        Log.e(
+                            "SHG_DEBUG",
+                            "SHG List Error: ${result.error?.message}"
+                        )
+
+                        showSnackBar(
+                            result.error?.message ?: "Unable to load SHG list"
+                        )
+                    }
+
+                    is Resource.Success -> {
+
+                        hideProgressBar()
+
+                        val response = result.data
+
+                        shgMobShgItems.clear()
+                        shgMobShgNames.clear()
+
+                        if (response?.responseCode == 200) {
+
+                            val shgList = response.wrappedList.orEmpty()
+
+                            shgMobShgItems.addAll(shgList)
+
+                            shgMobShgNames.addAll(
+                                shgList.mapNotNull { shg ->
+                                    shg.name
+                                        ?.trim()
+                                        ?.takeIf { it.isNotEmpty() }
+                                }
+                            )
+
+                            shgMobShgAdapter.notifyDataSetChanged()
+                            Log.d("SHG_EDIT", "SHG API success. SHG count=${shgMobShgItems.size}")
+                            if (isShgEditFlow) restoreSavedShg()
+
+                            binding.shgMobView.spinnerShg.isEnabled =
+                                shgMobShgNames.isNotEmpty()
+
+                            Log.d(
+                                "SHG_DEBUG",
+                                "SHG Count=${shgMobShgItems.size}, Names=$shgMobShgNames"
+                            )
+
+                            if (shgMobShgNames.isEmpty()) {
+                                showSnackBar("No SHG found for selected GP")
+                            }
+
+                        } else {
+
+                            shgMobShgAdapter.notifyDataSetChanged()
+
+                            binding.shgMobView.spinnerShg.isEnabled = false
+
+                            showSnackBar(
+                                response?.responseDesc ?: "SHG list not available"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+
+    // ============================================
+// SHG AND MEMBER DROPDOWN LISTENERS
+// ============================================
+
+    private fun setupShgMobListeners() {
+
+        // ========================================
+        // SHG SELECTED
+        // ========================================
+
+        binding.shgMobView.spinnerShg.setOnItemClickListener { _, _, position, _ ->
+            isShgEditFlow = false
+
+            if (position !in shgMobShgItems.indices) {
+                return@setOnItemClickListener
+            }
+
+            val selectedShg = shgMobShgItems[position]
+
+            selectedShgMobShgCode = selectedShg.code.orEmpty().trim()
+            selectedShgMobShgName = selectedShg.name.orEmpty().trim()
+            selectedShgCode = selectedShgMobShgCode
+
+            selectedShgNameLocal = selectedShg.shgNameLocal.orEmpty()
+
+            // Reset previous SHG details
+            selectedShgId = 0L
+            selectedNicShgCode = ""
+
+            // Reset member selection
+            selectedShgMobMemberId = 0L
+            selectedShgMobMemberName = ""
+            selectedShgMember = null
+
+            // Clear previous member list
+            shgMobMemberItems.clear()
+            shgMobMemberNames.clear()
+
+            shgMobMemberAdapter.notifyDataSetChanged()
+
+            binding.shgMobView.spinnerShgMember.setText("", false)
+            binding.shgMobView.spinnerShgMember.isEnabled = false
+            binding.shgMobView.btnShgMobSubmit.isEnabled = false
+
+            Log.d(
+                "SHG_DEBUG",
+                "Selected SHG: $selectedShgMobShgName, Code: $selectedShgMobShgCode"
+            )
+
+            if (selectedShgMobShgCode.isNotBlank()) {
+
+                commonViewModel.getShgDetails(
+                    header = AppUtil.getSavedTokenPreference(requireContext()),
+                    getShgDetailsReq = getShgDetailsReq(
+                        appVersion = BuildConfig.VERSION_NAME,
+                        stateShortName = selectedStateShortNameItem.trim().lowercase(),
+                        shgCode = selectedShgMobShgCode
+                    )
+                )
+
+            } else {
+                showSnackBar("Invalid SHG selected")
+            }
+        }
+
+
+        // ========================================
+        // SHG MEMBER SELECTED
+        // ========================================
+
+        binding.shgMobView.spinnerShgMember.setOnItemClickListener { _, _, position, _ ->
+            isShgEditFlow = false
+
+            if (position !in shgMobMemberItems.indices) {
+                return@setOnItemClickListener
+            }
+
+            val member = shgMobMemberItems[position]
+
+            val memberId = member.member_id
+            val memberName = member.member_name.orEmpty().trim()
+
+            if (memberId == null || memberId <= 0L || memberName.isBlank()) {
+
+                selectedShgMobMemberId = 0L
+                selectedShgMobMemberName = ""
+                selectedShgMember = null
+
+                binding.shgMobView.btnShgMobSubmit.isEnabled = false
+
+                showSnackBar("Invalid SHG member selected")
+                return@setOnItemClickListener
+            }
+
+            // Store complete member object for submit API
+            selectedShgMember = member
+
+            selectedShgMobMemberId = memberId
+            selectedShgMobMemberName = memberName
+
+            binding.shgMobView.btnShgMobSubmit.isEnabled = true
+
+            Log.d(
+                "SHG_MOBILIZED",
+                "Selected Member: $memberName, ID: $memberId"
+            )
+        }
+
+
+        // ========================================
+        // SUBMIT
+        // ========================================
+
+        binding.shgMobView.btnShgMobSubmit.setOnClickListener {
+            submitMobilizedByShgMember()
+        }
+    }
+    // ============================================
+// COLLECT SHG DETAILS / MEMBER LIST RESPONSE
+// ============================================
+
+    private fun collectShgDetailsResponse() {
+
+        viewLifecycleOwner.lifecycleScope.launch {
+
+            commonViewModel.shgDetails.collectLatest { result ->
+
+                when (result) {
+
+                    is Resource.Loading -> {
+
+                        showProgressBar()
+
+                        binding.shgMobView.spinnerShgMember.isEnabled = false
+                        binding.shgMobView.btnShgMobSubmit.isEnabled = false
+                    }
+
+                    is Resource.Error -> {
+
+                        hideProgressBar()
+
+                        shgMobMemberItems.clear()
+                        shgMobMemberNames.clear()
+
+                        shgMobMemberAdapter.notifyDataSetChanged()
+
+                        binding.shgMobView.spinnerShgMember.setText("", false)
+                        binding.shgMobView.spinnerShgMember.isEnabled = false
+                        binding.shgMobView.btnShgMobSubmit.isEnabled = false
+
+                        Log.e(
+                            "SHG_DEBUG",
+                            "SHG Details Error: ${result.error?.message}"
+                        )
+
+                        showSnackBar(
+                            result.error?.message ?: "Unable to load SHG members"
+                        )
+                    }
+
+                    is Resource.Success -> {
+
+                        hideProgressBar()
+
+                        val response = result.data
+
+                        shgMobMemberItems.clear()
+                        shgMobMemberNames.clear()
+
+                        if (response?.responseCode == 200) {
+
+                            val shgDetails = response.wrappedList.orEmpty()
+                                .firstOrNull()
+
+                            if (shgDetails != null) {
+
+                                // Store SHG details for submit request
+                                selectedShgId = shgDetails.id ?: 0L
+                                selectedShgMobShgName =
+                                    shgDetails.shg_name ?: selectedShgMobShgName
+
+                                selectedShgNameLocal =
+                                    shgDetails.shg_name_local ?: selectedShgNameLocal
+
+                                selectedNicShgCode =
+                                    shgDetails.nic_shg_code.orEmpty()
+
+                                // Extract all members
+                                val members = shgDetails.shg_members.orEmpty()
+
+                                shgMobMemberItems.addAll(members)
+
+                                shgMobMemberNames.addAll(
+                                    members.mapNotNull { member ->
+                                        member.member_name
+                                            ?.trim()
+                                            ?.takeIf { it.isNotEmpty() }
+                                    }
+                                )
+
+                                shgMobMemberAdapter.notifyDataSetChanged()
+
+                                binding.shgMobView.spinnerShgMember.isEnabled =
+                                    shgMobMemberNames.isNotEmpty()
+
+                                binding.shgMobView.btnShgMobSubmit.isEnabled = false
+
+                                // Restore after defaults so saved member selection can enable Submit.
+                                Log.d("SHG_EDIT", "SHG Details API success. Member count=${shgMobMemberItems.size}")
+                                if (isShgEditFlow) restoreSavedShgMember()
+
+                                Log.d(
+                                    "SHG_DEBUG",
+                                    """
+                                SHG ID: $selectedShgId
+                                SHG Name: $selectedShgMobShgName
+                                SHG Local Name: $selectedShgNameLocal
+                                NIC SHG Code: $selectedNicShgCode
+                                Member Count: ${members.size}
+                                Member Names: $shgMobMemberNames
+                                """.trimIndent()
+                                )
+
+                                if (shgMobMemberNames.isEmpty()) {
+                                    showSnackBar("No members found in selected SHG")
+                                }
+
+                            } else {
+
+                                binding.shgMobView.spinnerShgMember.isEnabled = false
+
+                                showSnackBar("SHG details not found")
+                            }
+
+                        } else {
+
+                            binding.shgMobView.spinnerShgMember.isEnabled = false
+
+                            showSnackBar(
+                                response?.responseDesc ?: "SHG details not available"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ============================================
+// SUBMIT MOBILIZED BY SHG MEMBER
+// ============================================
+
+    private fun submitMobilizedByShgMember() {
+
+        // Validate State
+        if (selectedShgMobStateCode.isBlank()) {
+            binding.shgMobView.spinnerShgMobState.error = "Please select State"
+            return
+        }
+
+        // Validate District
+        if (selectedShgMobDistrictCode.isBlank()) {
+            binding.shgMobView.spinnerShgMobDistrict.error = "Please select District"
+            return
+        }
+
+        // Validate Block
+        if (selectedShgMobBlockCode.isBlank()) {
+            binding.shgMobView.spinnerShgMobBlock.error = "Please select Block"
+            return
+        }
+
+        // Validate GP
+        if (selectedShgMobGpCode.isBlank()) {
+            binding.shgMobView.spinnerShgMobGp.error = "Please select Gram Panchayat"
+            return
+        }
+
+        // Validate SHG
+        if (
+            selectedShgMobShgCode.isBlank() ||
+            selectedShgId <= 0L
+        ) {
+            binding.shgMobView.spinnerShg.error = "Please select SHG"
+            return
+        }
+
+        // Validate Member
+        val member = selectedShgMember
+
+        if (member == null || selectedShgMobMemberId <= 0L) {
+            binding.shgMobView.spinnerShgMember.error = "Please select SHG Member"
+            return
+        }
+
+        // Candidate ID
+        val candidateId = userPreferences.getUseID()
+
+        if (candidateId.isBlank()) {
+            showSnackBar("Candidate ID not found. Please login again.")
+            return
+        }
+
+        // Extract nested member details
+        val address = member.member_addresses?.firstOrNull()
+        val phone = member.member_phones?.firstOrNull()?.phone_no.orEmpty()
+        val designation =
+            member.member_designations?.firstOrNull()?.designation.orEmpty()
+
+        // Build complete save request
+        val request = SaveShgMobReq(
+            appVersion = BuildConfig.VERSION_NAME,
+            candidateId = candidateId,
+            stateShortName = selectedStateShortNameItem.trim().uppercase(),
+
+            shgId = selectedShgId,
+            shgCode = selectedShgMobShgCode,
+            shgName = selectedShgMobShgName,
+            shgNameLocal = selectedShgNameLocal,
+            nicShgCode = selectedNicShgCode,
+
+            memberId = member.member_id ?: 0L,
+            memberCode = member.member_code.orEmpty(),
+            memberName = member.member_name.orEmpty(),
+            aadharVerified = member.aadhar_verified ?: false,
+            gender = member.gender.orEmpty(),
+            relationName = member.relation_name.orEmpty(),
+            dob = member.dob.orEmpty(),
+            designation = designation,
+            phone = phone,
+            rtoken = member.rtoken.orEmpty(),
+
+            memberStateCode = address?.state_code.orEmpty(),
+            districtCode = address?.district_code.orEmpty(),
+            blockCode = address?.block_code.orEmpty(),
+            panchayatCode = address?.panchayat_code.orEmpty(),
+            villageCode = address?.village_code?.trim().orEmpty()
+        )
+
+        Log.d(
+            "SHG_MOBILIZED_SUBMIT",
+            """
+        Candidate ID: ${request.candidateId}
+        State: ${request.stateShortName}
+        SHG ID: ${request.shgId}
+        SHG Code: ${request.shgCode}
+        SHG Name: ${request.shgName}
+        NIC SHG Code: ${request.nicShgCode}
+        Member ID: ${request.memberId}
+        Member Name: ${request.memberName}
+        Gender: ${request.gender}
+        Phone: ${request.phone}
+        Designation: ${request.designation}
+        Address: ${request.memberStateCode},
+                 ${request.districtCode},
+                 ${request.blockCode},
+                 ${request.panchayatCode},
+                 ${request.villageCode}
+        """.trimIndent()
+        )
+
+        binding.shgMobView.btnShgMobSubmit.isEnabled = false
+
+        commonViewModel.saveSelectedShgMember(
+            SaveShgMobReq = request,
+            header = AppUtil.getSavedTokenPreference(requireContext())
+        )
+    }
+
+
+    // ============================================
+// COLLECT SAVE SHG MEMBER RESPONSE
+// ============================================
+
+    private fun collectSaveSelectedShgMemberResponse() {
+
+        viewLifecycleOwner.lifecycleScope.launch {
+
+            commonViewModel.saveSelectedShgMember.collectLatest { result ->
+
+                when (result) {
+
+                    is Resource.Loading -> {
+
+                        showProgressBar()
+                        binding.shgMobView.btnShgMobSubmit.isEnabled = false
+                    }
+
+                    is Resource.Error -> {
+
+                        hideProgressBar()
+
+                        binding.shgMobView.btnShgMobSubmit.isEnabled =
+                            selectedShgMember != null
+
+                        Log.e(
+                            "SHG_SAVE",
+                            "Save Error: ${result.error?.message}"
+                        )
+
+                        showSnackBar(
+                            result.error?.message ?: "Unable to save SHG member"
+                        )
+                    }
+
+                    is Resource.Success -> {
+
+                        hideProgressBar()
+
+                        val response = result.data
+
+                        if (response?.responseCode == 200) {
+
+                            val message = response.responseMsg
+                                ?: "SHG member updated successfully."
+
+                            commonViewModel.getCandidateDetailsAPI(
+                                CandidateReq(
+                                    BuildConfig.VERSION_NAME,
+                                    userPreferences.getUseID()
+                                ), AppUtil.getSavedTokenPreference(requireContext())
+                            )
+
+
+                            if (isShgMobVisible && mobShgStatus.contains("0")) {
+
+
+                                isShgMobVisible = false
+                                binding.shgMobView.expandShgMob.visible()
+                                binding.shgMobView.viewShgMob.visible()
+
+                            }
+
+                            else{
+
+                                isShgMobVisible = true
+                                binding.shgMobView.expandShgMob.gone()
+                                binding.shgMobView.viewShgMob.gone()
+
+                            }
+
+                        } else {
+
+                            binding.shgMobView.btnShgMobSubmit.isEnabled =
+                                selectedShgMember != null
+
+                            showSnackBar(
+                                response?.responseMsg
+                                    ?: response?.responseDesc
+                                    ?: "Unable to save selected SHG member"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 
 }
+
+
+
+
 
 

@@ -11,6 +11,8 @@ plugins {
     id("kotlin-parcelize")
     id("com.google.gms.google-services")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.google.firebase.crashlytics")
+
 
 }
 
@@ -34,8 +36,8 @@ android {
         applicationId = "com.kaushalpanjee"
         minSdk = 29
         targetSdk = 36
-        versionCode = 81
-        //versionName = "2.8.3"
+        versionCode = 82
+        //versionName = "2.8.4"
         versionName = "2.8.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
@@ -126,7 +128,7 @@ android {
                 projectProperties["SAMIKSHA_PIN_BACKUP"] as String
             )
 
-            //    signingConfig = signingConfigs.getByName("debug")
+        //    signingConfig = signingConfigs.getByName("debug")
         }
 
         debug {
@@ -344,10 +346,10 @@ dependencies {
 
     // ML Kit (Vision)
     implementation("com.google.mlkit:face-detection:16.1.7")
-    // implementation("com.google.mlkit:vision-common:16.1.7")
+   // implementation("com.google.mlkit:vision-common:16.1.7")
 
-    /*  implementation("com.google.mlkit:face-detection:16.1.6")
-      implementation("com.google.mlkit:vision-common:16.3.0")*/
+  /*  implementation("com.google.mlkit:face-detection:16.1.6")
+    implementation("com.google.mlkit:vision-common:16.3.0")*/
 
     // CameraX
     implementation("androidx.camera:camera-camera2:1.4.1")
@@ -402,6 +404,8 @@ dependencies {
     // Required Firebase libs (IMPORTANT)
     implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-config-ktx")
+    implementation("com.google.firebase:firebase-crashlytics")
+
 
 }
 

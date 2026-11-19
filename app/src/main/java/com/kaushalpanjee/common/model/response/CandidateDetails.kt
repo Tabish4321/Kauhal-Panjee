@@ -9,6 +9,7 @@ data class CandidateDetails(
     val employementList: List<Employment> = emptyList(),
     val trainingList: List<Training> = emptyList(),
     val bankList: List<Bank> = emptyList(),
+    val shgMemberList: List<shgMemberList> = emptyList(),
     val responseCode: Int,
     val responseDesc: String
 )
@@ -163,3 +164,48 @@ data class Bank(
     val bankName: String,
     val ifscCode: String
 )
+
+data class shgMemberList(
+    val memberPanchayatCode: String? = null,
+    val lgdBlockCode: String? = null,
+    val memberStateName: String? = null,
+    val lgdGpCode: String? = null,
+
+    val memberName: String? = null,
+    val nicShgCode: String? = null,
+    val memberDistrictName: String? = null,
+    val shgCode: String? = null,
+
+    val rtoken: String? = null,
+    val memberVillageName: String? = null,
+    val memberStateCode: String? = null,
+
+    val lgdDistrictCode: String? = null,
+    val lgdVillageCode: String? = null,
+
+    val memberId: String? = null,
+    val memberCode: String? = null,
+    val memberGender: String? = null,
+    val memberAadharVerified: String? = null,
+
+    val shgId: String? = null,
+    val shgName: String? = null,
+
+    val memberBlockName: String? = null,
+    val lgdStateCode: String? = null,
+    val memberDistrictCode: String? = null,
+
+    val stateShortName: String? = null,
+    val memberBlockCode: String? = null,
+    val memberGramPanchayatName: String? = null,
+
+    val relationName: String? = null,
+    val phone: String? = null,
+    val dob: String? = null,
+    val designation: String? = null,
+
+    val shgNameLocal: String? = null,
+    val memberVillageCode: String? = null
+)
+
+

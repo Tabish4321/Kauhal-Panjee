@@ -44,6 +44,7 @@ import com.kaushalpanjee.common.model.response.PersonalDetail
 import com.kaushalpanjee.common.model.response.Secc
 import com.kaushalpanjee.common.model.response.Training
 import com.kaushalpanjee.common.model.response.UserDetails
+import com.kaushalpanjee.common.model.response.shgMemberList
 import com.kaushalpanjee.core.basecomponent.BaseFragment
 import com.kaushalpanjee.core.util.AESCryptography
 import com.kaushalpanjee.core.util.AppConstant
@@ -86,8 +87,17 @@ class ViewDetailsFragment : BaseFragment<FragmentViewDetailsBinding>(FragmentVie
     private var userCandidateEmploymentDetailsList: List<Employment> = mutableListOf()
     private var userCandidateTrainingDetailsList: List<Training> = mutableListOf()
     private var userCandidateBankDetailsList: List<Bank> = mutableListOf()
+    private var userCandidateShgDetailsDetailsList: List<shgMemberList> = mutableListOf()
+
+
+    val phone: String=""
+    val dob: String=""
+
+
+
 
     private var personalStatus = ""
+    private var shgMobStatus = ""
     private var educationalStatus = ""
     private var trainingStatus = ""
     private var seccStatus = ""
@@ -486,6 +496,7 @@ class ViewDetailsFragment : BaseFragment<FragmentViewDetailsBinding>(FragmentVie
                                 for (x in percentageList) {
 
                                     personalStatus= x.personalStatus.toString()
+                                    shgMobStatus= x.shgSectionStatus
                                     educationalStatus= x.educationalStatus.toString()
                                     trainingStatus= x.trainingStatus.toString()
                                     seccStatus= x.seccStatus .toString()
@@ -517,6 +528,21 @@ class ViewDetailsFragment : BaseFragment<FragmentViewDetailsBinding>(FragmentVie
                                     )
 
                                 }
+
+
+
+
+
+                                if (shgMobStatus.contains("1")){
+
+                                    binding.tvNew.setDrawable(
+                                        null, null,
+                                        AppCompatResources.getDrawable(requireContext(), R.drawable.ic_verified), null
+                                    )
+
+                                }
+
+
 
                                 if (addressStatus.contains("1")){
 
@@ -612,6 +638,7 @@ class ViewDetailsFragment : BaseFragment<FragmentViewDetailsBinding>(FragmentVie
                                         userCandidateEmploymentDetailsList = getCandidateDetailsAPI.employementList
                                         userCandidateTrainingDetailsList = getCandidateDetailsAPI.trainingList
                                         userCandidateBankDetailsList = getCandidateDetailsAPI.bankList
+                                        userCandidateShgDetailsDetailsList = getCandidateDetailsAPI.shgMemberList
 
                                         for (x in userCandidatePersonalDetailsList) {
                                             userCandidatePersonalDetailsList2 = x.personaldetails
@@ -964,20 +991,19 @@ class ViewDetailsFragment : BaseFragment<FragmentViewDetailsBinding>(FragmentVie
                                         }
 
 
-//                                        for (x in userCandidateBankDetailsList){
-//                                            val DecIfscCode = AESCryptography.decryptIntoString(x.ifscCode,AppConstant.Constants.ENCRYPT_KEY,AppConstant.Constants.ENCRYPT_IV_KEY)
-//                                            val DecBankName = AESCryptography.decryptIntoString(x.bankName,AppConstant.Constants.ENCRYPT_KEY,AppConstant.Constants.ENCRYPT_IV_KEY)
-//                                            val DecbankBranchName = AESCryptography.decryptIntoString(x.bankBranchName,AppConstant.Constants.ENCRYPT_KEY,AppConstant.Constants.ENCRYPT_IV_KEY)
-//                                            val DecbankbankAccNumber = AESCryptography.decryptIntoString(x.bankAccNumber,AppConstant.Constants.ENCRYPT_KEY,AppConstant.Constants.ENCRYPT_IV_KEY)
-//                                            val DecpanNo = AESCryptography.decryptIntoString(x.panNo,AppConstant.Constants.ENCRYPT_KEY,AppConstant.Constants.ENCRYPT_IV_KEY)
-//                                            val maskedAccountNo= maskString(DecbankbankAccNumber)
-//
-//                                            binding.etIfsc.setText(DecIfscCode)
-//                                            binding.etBankName.setText(DecBankName)
-//                                            binding.etBranchName.setText(DecbankBranchName)
-//                                            binding.etBankAcNo.setText(maskedAccountNo)
-//                                            binding.etPanNumber.setText(DecpanNo)
-//                                        }
+                                        for (x in userCandidateShgDetailsDetailsList){
+
+
+                                            binding.spinnerShgMobState.text = x.memberStateName
+                                            binding.spinnerShgMobDistrict.text = x.memberDistrictName
+                                            binding.spinnerShgMobBlock.text = x.memberBlockName
+                                            binding.spinnerShgMobGp.text = x.memberGramPanchayatName
+                                            binding.spinnerShg.text = x.shgName
+                                            binding.spinnerShgMember.text = x.memberName
+
+
+                                        }
+
 
                                     } else if (getCandidateDetailsAPI.responseCode == 301) {
                                         showSnackBar("Please Update from PlayStore")

@@ -42,5 +42,7 @@ data class StatusItem(
 
 
 
+    val cbtExam: String,
+    val shgSectionStatus: String
 
 )
