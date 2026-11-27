@@ -1039,7 +1039,7 @@ fun MainHomeScreen(
                         Modifier.fillMaxWidth().height(IntrinsicSize.Min),
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        ServiceCard(
+                       /* ServiceCard(
                             title = "Helpdesk", subtitle = "Raise or track your request",
                             icon = Icons.Outlined.Tune, compact = compact,
                             bg = Color(0xFFEAF3FF), border = Color(0xFFC9DDF8),
@@ -1047,7 +1047,7 @@ fun MainHomeScreen(
                             onClick = onHelpDesk,
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
-                        Spacer(Modifier.weight(1f))
+                        Spacer(Modifier.weight(1f))*/
                     }
                 }
                 Spacer(Modifier.height(20.dp))

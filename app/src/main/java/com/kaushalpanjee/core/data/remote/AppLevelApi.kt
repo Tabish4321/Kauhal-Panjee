@@ -584,10 +584,7 @@ interface AppLevelApi {
 
 
     // Get SHG Details
-    @Headers(
-        "x-api-key: rs_48573159e0340e2154585607bf206271af041e932bb5c08f315718f70938ace6",
-        "x-service-id: RS-SVC-A5A401BFD29F3D29"
-    )
+
     @POST(ApiConstant.API_GET_SHG_DETAILS)
     suspend fun getShgDetails(
         @Header("Authorization") header: String,
@@ -596,10 +593,7 @@ interface AppLevelApi {
 
 
     // Save Selected SHG Member
-    @Headers(
-        "x-api-key: rs_48573159e0340e2154585607bf206271af041e932bb5c08f315718f70938ace6",
-        "x-service-id: RS-SVC-A5A401BFD29F3D29"
-    )
+
     @POST(ApiConstant.API_SAVE_SELECTED_SHG_MEMBER)
     suspend fun saveSelectedShgMember(
         @Header("Authorization") header: String,

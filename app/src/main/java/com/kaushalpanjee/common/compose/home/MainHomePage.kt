@@ -103,10 +103,7 @@ class MainHomePage : BaseFragment<FragmentMainHomeBinding>(FragmentMainHomeBindi
                         },
                         onTrainingDetails = { stateCode, schemeType ->
                             findNavController().navigate(
-                                MainHomePageDirections.actionMainHomePageToTrainingCenterAssign(
-                                    stateCode,
-                                    schemeType
-                                )
+                                MainHomePageDirections.actionMainHomePageToTrainingFragment()
                             )
                         },
                         onOpenCertificate = { certificateBase64 ->
