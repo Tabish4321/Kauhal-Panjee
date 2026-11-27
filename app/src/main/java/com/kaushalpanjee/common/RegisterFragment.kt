@@ -1,4 +1,3 @@
-
 package com.kaushalpanjee.common
 
 import android.Manifest
@@ -91,17 +90,19 @@ class RegisterFragment :
     private var isWelcomeScreen = true
     private var lastBackPressedAt = 0L
     private var faceAuthRequestInProgress = false
+    private var isUserCreationActive = false
 
     private val cameraPermission = arrayOf(Manifest.permission.CAMERA)
 
-    // Face authentication loading state
+    // Face authentication + user creation loading state
     private var faceAuthLoading by mutableStateOf(false)
 
     private fun updateFaceAuthLoading(isLoading: Boolean) {
-        Log.d("FACE_AUTH_DEBUG", "faceAuthLoading = $isLoading")
-
         faceAuthLoading = isLoading
         faceAuthRequestInProgress = isLoading
+        if (!isLoading) {
+            isUserCreationActive = false
+        }
     }
 
     private val faceRdLauncher =
@@ -233,6 +234,7 @@ class RegisterFragment :
 
     private fun startFaceRdFlow() {
 
+        isUserCreationActive = false
         updateFaceAuthLoading(false)
 
         if (currentAadhaar.length != 12 || selectedStateCode.isBlank()) {
@@ -380,7 +382,8 @@ class RegisterFragment :
             val authUrl =
                 "http://10.247.252.93:8080/NicASAServer/ASAMain"
 
-            // Start spinner for actual Face Authentication API.
+            // Start spinner for actual Face Authentication API + Create User flow.
+            isUserCreationActive = false
             updateFaceAuthLoading(true)
 
             commonViewModel.postOnAUAFaceAuthNREGA(
@@ -433,7 +436,9 @@ class RegisterFragment :
 
                     is Resource.Error -> {
 
-                        updateFaceAuthLoading(false)
+                        if (!isUserCreationActive) {
+                            updateFaceAuthLoading(false)
+                        }
 
                         toastShort(
                             resource.error?.message
@@ -470,7 +475,9 @@ class RegisterFragment :
 
                         if (uidaiData == null) {
 
-                            updateFaceAuthLoading(false)
+                            if (!isUserCreationActive) {
+                                updateFaceAuthLoading(false)
+                            }
 
                             toastShort(
                                 "Server error from UIDAI. Please try again."
@@ -543,7 +550,10 @@ class RegisterFragment :
                             po = uid.poa.po ?: "N/A"
                             pinCode = uid.poa.pc ?: "N/A"
 
-                            // Keep loading active until Create User API completes.
+                            // Keep loading active until Create User API completes (success or fail).
+                            isUserCreationActive = true
+                            faceAuthLoading = true
+                            faceAuthRequestInProgress = true
                             createUserAfterFaceAuth()
 
                         } catch (e: Exception) {
@@ -571,6 +581,10 @@ class RegisterFragment :
         lifecycleScope.launch {
 
             try {
+
+                isUserCreationActive = true
+                faceAuthLoading = true
+                faceAuthRequestInProgress = true
 
                 userPreferences.updateUserStateLgdCode(null)
 
@@ -680,7 +694,9 @@ class RegisterFragment :
 
                     is Resource.Loading -> {
 
-                        updateFaceAuthLoading(true)
+                        isUserCreationActive = true
+                        faceAuthLoading = true
+                        faceAuthRequestInProgress = true
                     }
 
                     is Resource.Error -> {
@@ -731,11 +747,11 @@ class RegisterFragment :
                                     )
                                 }
 
+                                updateFaceAuthLoading(false)
+
                                 val bitmap = userPhotoUIADI
 
                                 if (bitmap != null) {
-
-                                    updateFaceAuthLoading(false)
 
                                     showRegistrationSuccess(
                                         bitmap,
@@ -750,8 +766,6 @@ class RegisterFragment :
                                     )
 
                                 } else {
-
-                                    updateFaceAuthLoading(false)
 
                                     toastLong(
                                         "Registration completed. Please login."

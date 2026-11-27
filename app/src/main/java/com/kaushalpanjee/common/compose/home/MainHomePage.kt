@@ -98,7 +98,7 @@ class MainHomePage : BaseFragment<FragmentMainHomeBinding>(FragmentMainHomeBindi
                     actions = HomeActions(
                         onCandidateDetails = {
                             findNavController().navigate(
-                                MainHomePageDirections.actionMainHomePageToViewDetailsFragment()
+                                MainHomePageDirections.actionMainHomePageToHomeFragment()
                             )
                         },
                         onTrainingDetails = { stateCode, schemeType ->
@@ -189,6 +189,7 @@ class MainHomePage : BaseFragment<FragmentMainHomeBinding>(FragmentMainHomeBindi
                         onExit = {
                             requireActivity().finish()
                         }
+
                     )
                 )
             }

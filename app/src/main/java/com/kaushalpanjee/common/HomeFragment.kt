@@ -2948,6 +2948,7 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                 )
 
                                 binding.etShgValidate.setText(x.shgNo)
+                                binding.etNregaValidate.setText(x.naregaJobCard)
 
                                 val minorityStatusn = x.isMinority
                                 val pwdStatusn = x.isDisablity

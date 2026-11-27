@@ -163,7 +163,7 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
                         is Resource.Error -> {
                             hideProgressBar()
                             resource.error?.let { errorResponse ->
-
+                                findNavController().navigateUp()
                                 toastShort(errorResponse.message)
                             } ?: run {
                                 toastShort("Nothing to show pls try again")
@@ -338,7 +338,6 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
                                     }
                                 } catch (e: Exception) {
                                     hideProgressBar()
-                                    toastShort("going back2")
                                     findNavController().navigateUp()
                                     e.printStackTrace()
                                     toastShort("Error processing KYC response")
@@ -353,7 +352,6 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
             } catch (e: Exception) {
                 e.printStackTrace()
                 hideProgressBar()
-                toastShort("going back4")
                 findNavController().navigateUp()
 
                 log("EKYCDATA", "Unhandled error: ${e.message}")
@@ -440,6 +438,8 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
             log("EKYCDATA", exp.toString())
             hideProgressBar()
             toastShort("Failed to open capture app")
+            findNavController().navigateUp()
+
         }
     }
 
@@ -554,6 +554,8 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
                 // Handle Aadhaar authentication or additional processing here if required
             } else {
                 toastLong(getString(R.string.kyc_failed_msg))
+                findNavController().navigateUp()
+                hideProgressBar()
             }
 
 
@@ -574,6 +576,7 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
             hideProgressBar()
             e.printStackTrace()
             //commonViewModel.insertAadhaarTxn(InsertAadhaarTxnReq(kycResp.txn,appTxn,kycResp.ret,kycResp.code))
+            findNavController().navigateUp()
 
             toastShort("An error occurred while processing the response.")
             log("EKYCDATA", "Exception: ${e.message}")

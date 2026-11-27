@@ -685,6 +685,7 @@ class ViewDetailsFragment : BaseFragment<FragmentViewDetailsBinding>(FragmentVie
                                                 binding.llMarital.setText(x.maritalStatus)
                                                 binding.llPwdType.setText(x.disabilityType)
                                                 binding.etShgValidate.setText(x.shgNo)
+                                                binding.nregaJobCardView.setText(x.naregaJobCard)
 
                                                 val minorityStatus = x.isMinority
                                                 val pwdStatus = x.isDisablity

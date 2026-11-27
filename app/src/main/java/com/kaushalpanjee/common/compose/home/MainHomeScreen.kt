@@ -20,6 +20,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -41,6 +43,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
@@ -71,6 +74,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -104,7 +108,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -116,6 +122,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.kaushalpanjee.BuildConfig
 import com.kaushalpanjee.R
@@ -541,36 +548,133 @@ fun MainHomeRoute(
     when (val d = dialog) {
         null -> Unit
 
-        is HomeDialog.Certificate -> AlertDialog(
-            onDismissRequest = { dialog = null },
-            title = {
-                Text(
-                    "Your Certificate",
-                    fontWeight = FontWeight.Bold,
-                    color = GreenDark
-                )
-            },
-            text = {
-                Image(
-                    bitmap = d.image,
-                    contentDescription = "Candidate Certificate",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(420.dp),
-                    contentScale = ContentScale.Fit
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { dialog = null }) {
-                    Text("Close", color = GreenMid)
-                }
-            },
-            containerColor = Color.White,
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false
-            )
-        )
+        is HomeDialog.Certificate -> {
 
+            var scale by remember { mutableFloatStateOf(1f) }
+            var offsetX by remember { mutableFloatStateOf(0f) }
+            var offsetY by remember { mutableFloatStateOf(0f) }
+
+            Dialog(
+                onDismissRequest = {
+                    dialog = null
+                },
+                properties = DialogProperties(
+                    usePlatformDefaultWidth = false
+                )
+            ) {
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth(0.94f)
+                        .wrapContentHeight()
+                        .clip(RoundedCornerShape(20.dp))
+                        .background(Color.White)
+                        .padding(12.dp)
+                ) {
+
+                    // Header
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = 8.dp,
+                                top = 4.dp,
+                                bottom = 10.dp
+                            ),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+
+                        Text(
+                            text = "Your Certificate",
+                            modifier = Modifier.weight(1f),
+                            fontWeight = FontWeight.Bold,
+                            color = GreenDark,
+                            fontSize = 18.sp
+                        )
+
+                        IconButton(
+                            onClick = {
+                                dialog = null
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Close,
+                                contentDescription = "Close",
+                                tint = Color.DarkGray
+                            )
+                        }
+                    }
+
+                    // Certificate Image
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .wrapContentHeight()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFFF5F5F5)),
+                        contentAlignment = Alignment.Center
+                    ) {
+
+                        Image(
+                            bitmap = d.image,
+                            contentDescription = "Candidate Certificate",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 650.dp)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                    translationX = offsetX
+                                    translationY = offsetY
+                                }
+                                .pointerInput(Unit) {
+                                    detectTransformGestures { _, pan, zoom, _ ->
+
+                                        val newScale = (scale * zoom)
+                                            .coerceIn(1f, 4f)
+
+                                        scale = newScale
+
+                                        if (newScale > 1f) {
+                                            offsetX += pan.x
+                                            offsetY += pan.y
+                                        } else {
+                                            offsetX = 0f
+                                            offsetY = 0f
+                                        }
+                                    }
+                                }
+                                .pointerInput(Unit) {
+                                    detectTapGestures(
+                                        onDoubleTap = {
+                                            if (scale > 1f) {
+                                                scale = 1f
+                                                offsetX = 0f
+                                                offsetY = 0f
+                                            } else {
+                                                scale = 2f
+                                            }
+                                        }
+                                    )
+                                }
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Text(
+                        text = "Pinch to zoom • Double tap to zoom in/out",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp),
+                        color = Color.Gray,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
 
         is HomeDialog.NotAvailable -> AlertDialog(
             onDismissRequest = { dialog = null },
@@ -854,7 +958,7 @@ fun MainHomeScreen(
     }
 }
 
-/* ───────────────────────── Header ───────────────────────── */
+/* ──────────────────────── Header ───────────────────────── */
 
 @Composable
 private fun HomeHeader(
