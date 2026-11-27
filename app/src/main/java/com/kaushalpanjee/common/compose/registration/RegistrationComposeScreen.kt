@@ -84,7 +84,12 @@ import com.kaushalpanjee.core.util.AppConstant
 import com.kaushalpanjee.core.util.AppUtil
 import com.kaushalpanjee.core.util.Resource
 import kotlinx.coroutines.delay
-
+import android.speech.tts.TextToSpeech
+import java.util.Locale
+import androidx.compose.material.icons.filled.VolumeUp
+import androidx.compose.material.icons.filled.VolumeOff
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.DisposableEffect
 private val RegButtonGradient = listOf(LoginColors.Primary, LoginColors.Primary, LoginColors.DarkGreen)
 
 private val ScreenPadding = 20.dp
@@ -908,27 +913,156 @@ fun RegistrationComposeScreen(
                                             }
 
                                             Spacer(Modifier.height(10.dp))
+
+
+
+                                            val context = LocalContext.current
+
+                                            val aadhaarConsentText = """
+I hereby state that I have no objection in authenticating myself with the Aadhaar-based authentication system and consent to providing my Aadhaar number, biometric and/or One Time Pin (OTP) data for Aadhaar-based authentication for the purposes of availing the Unified IT Platform for DDUGKY and RSETI from the National Informatics Centre.
+
+I understand that the biometrics and/or OTP I provide for authentication shall be used only for authenticating my identity through the Aadhaar authentication system for that specific transaction and for no other purposes.
+
+I understand that the National Informatics Centre shall ensure the security and confidentiality of my personal identity data provided for the purpose of Aadhaar-based authentication.
+""".trimIndent()
+
+                                            var isSpeaking by remember { mutableStateOf(false) }
+                                            var ttsReady by remember { mutableStateOf(false) }
+
+                                            val textToSpeech = remember {
+                                                TextToSpeech(context) { status ->
+                                                    ttsReady = status == TextToSpeech.SUCCESS
+                                                }
+                                            }
+
+                                            DisposableEffect(textToSpeech) {
+                                                textToSpeech.language = Locale.ENGLISH
+
+                                                textToSpeech.setOnUtteranceProgressListener(
+                                                    object : android.speech.tts.UtteranceProgressListener() {
+                                                        override fun onStart(utteranceId: String?) {
+                                                            isSpeaking = true
+                                                        }
+
+                                                        override fun onDone(utteranceId: String?) {
+                                                            isSpeaking = false
+                                                        }
+
+                                                        override fun onError(utteranceId: String?) {
+                                                            isSpeaking = false
+                                                        }
+                                                    }
+                                                )
+
+                                                onDispose {
+                                                    textToSpeech.stop()
+                                                    textToSpeech.shutdown()
+                                                }
+                                            }
+
+
+
+
+
+
+                                            Spacer(Modifier.height(10.dp))
+
                                             Card(
                                                 modifier = Modifier.fillMaxWidth(),
-                                                colors = CardDefaults.cardColors(containerColor = LoginColors.Background),
+                                                colors = CardDefaults.cardColors(
+                                                    containerColor = LoginColors.Background
+                                                ),
                                                 border = BorderStroke(1.dp, LoginColors.Border),
                                                 shape = RoundedCornerShape(14.dp)
                                             ) {
-                                                Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                                    Text("Consent for Aadhaar verification", fontWeight = FontWeight.SemiBold, color = LoginColors.Primary, fontSize = 12.sp)
-                                                    Spacer(Modifier.height(3.dp))
-                                                    Text(
-                                                        "I voluntarily consent to use my Aadhaar details for identity verification and registration. My details will be processed for this purpose.",
-                                                        fontSize = 10.sp, color = LoginColors.TextSecondary, lineHeight = 14.sp
+
+                                                Column(
+                                                    modifier = Modifier.padding(
+                                                        horizontal = 12.dp,
+                                                        vertical = 10.dp
                                                     )
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                                ) {
+
+                                                    // Header with Speaker Icon
+                                                    Row(
+                                                        modifier = Modifier.fillMaxWidth(),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+
+                                                        Text(
+                                                            text = "Consent for Aadhaar Verification",
+                                                            modifier = Modifier.weight(1f),
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = LoginColors.Primary,
+                                                            fontSize = 12.sp
+                                                        )
+
+                                                        IconButton(
+                                                            onClick = {
+                                                                if (isSpeaking || textToSpeech.isSpeaking) {
+                                                                    textToSpeech.stop()
+                                                                    isSpeaking = false
+                                                                } else if (ttsReady) {
+                                                                    textToSpeech.speak(
+                                                                        aadhaarConsentText,
+                                                                        TextToSpeech.QUEUE_FLUSH,
+                                                                        null,
+                                                                        "AADHAAR_CONSENT"
+                                                                    )
+                                                                }
+                                                            },
+                                                            modifier = Modifier.size(36.dp)
+                                                        ) {
+
+                                                            Icon(
+                                                                imageVector = if (isSpeaking)
+                                                                    Icons.Default.VolumeOff
+                                                                else
+                                                                    Icons.Default.VolumeUp,
+
+                                                                contentDescription = if (isSpeaking)
+                                                                    "Stop reading"
+                                                                else
+                                                                    "Read consent aloud",
+
+                                                                tint = LoginColors.Primary
+                                                            )
+                                                        }
+                                                    }
+
+                                                    Spacer(Modifier.height(5.dp))
+
+                                                    // Complete Consent Text
+                                                    Text(
+                                                        text = aadhaarConsentText,
+                                                        fontSize = 11.sp,
+                                                        color = LoginColors.TextSecondary,
+                                                        lineHeight = 17.sp
+                                                    )
+
+                                                    Spacer(Modifier.height(8.dp))
+
+                                                    // Consent Checkbox
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+
                                                         Checkbox(
                                                             checked = consent,
-                                                            onCheckedChange = { consent = it },
-                                                            colors = CheckboxDefaults.colors(checkedColor = LoginColors.TextPrimary),
+                                                            onCheckedChange = {
+                                                                consent = it
+                                                            },
+                                                            colors = CheckboxDefaults.colors(
+                                                                checkedColor = LoginColors.TextPrimary
+                                                            ),
                                                             modifier = Modifier.size(36.dp)
                                                         )
-                                                        Text("I have read and agree to the consent above", fontSize = 11.sp, color = LoginColors.Primary)
+
+                                                        Text(
+                                                            text = "I have read and agree to the consent above",
+                                                            fontSize = 11.sp,
+                                                            color = LoginColors.Primary
+                                                        )
                                                     }
                                                 }
                                             }

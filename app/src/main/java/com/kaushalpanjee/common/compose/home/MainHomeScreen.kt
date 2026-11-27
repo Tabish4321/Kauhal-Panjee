@@ -1,5 +1,6 @@
 package com.kaushalpanjee.common.compose.home
 
+import android.R.attr.rotation
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -55,11 +56,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.RotateRight
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CalendarMonth
@@ -245,6 +249,7 @@ fun MainHomeRoute(
     var faceRegistrationRequested by remember { mutableStateOf(false) }
     var lastBackPress by remember { mutableLongStateOf(0L) }
 
+    var rotation by remember { mutableFloatStateOf(0f) }
     // Keep the latest text visible to the long-lived API response collector.
     val latestQuery = rememberUpdatedState(query)
     var lastSearchRequestedQuery by remember { mutableStateOf("") }
@@ -467,6 +472,12 @@ fun MainHomeRoute(
             clearTrainingSearch()
             actions.onCandidateDetails()
         },
+        onProfileUpdateRestricted = {
+            notAvailable(
+                "Profile update restricted",
+                "The candidate has already been added to a batch and can no longer edit their profile. Only bank details can be added at this stage."
+            )
+        },
         onTrainingDetails = {
             clearTrainingSearch()
             actions.onTrainingDetails(state.stateCode, state.schemeType)
@@ -548,54 +559,86 @@ fun MainHomeRoute(
     when (val d = dialog) {
         null -> Unit
 
-        is HomeDialog.Certificate -> {
 
+
+        is HomeDialog.Certificate -> {
             var scale by remember { mutableFloatStateOf(1f) }
             var offsetX by remember { mutableFloatStateOf(0f) }
             var offsetY by remember { mutableFloatStateOf(0f) }
+            var isFullScreen by remember { mutableStateOf(false) }
 
             Dialog(
-                onDismissRequest = {
-                    dialog = null
-                },
+                onDismissRequest = { },
                 properties = DialogProperties(
-                    usePlatformDefaultWidth = false
+                    usePlatformDefaultWidth = false,
+                    dismissOnClickOutside = false,
+                    dismissOnBackPress = true
                 )
             ) {
-
                 Column(
                     modifier = Modifier
-                        .fillMaxWidth(0.94f)
-                        .wrapContentHeight()
-                        .clip(RoundedCornerShape(20.dp))
+                        .then(
+                            if (isFullScreen) {
+                                Modifier.fillMaxSize()
+                            } else {
+                                Modifier
+                                    .fillMaxWidth(0.94f)
+                                    .wrapContentHeight()
+                            }
+                        )
+                        .clip(
+                            RoundedCornerShape(
+                                if (isFullScreen) 0.dp else 22.dp
+                            )
+                        )
                         .background(Color.White)
-                        .padding(12.dp)
+                        .padding(if (isFullScreen) 10.dp else 14.dp)
                 ) {
 
-                    // Header
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(
-                                start = 8.dp,
-                                top = 4.dp,
-                                bottom = 10.dp
-                            ),
+                            .padding(start = 4.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                text = "Your Certificate",
+                                fontWeight = FontWeight.Bold,
+                                color = GreenDark,
+                                fontSize = 18.sp
+                            )
 
-                        Text(
-                            text = "Your Certificate",
-                            modifier = Modifier.weight(1f),
-                            fontWeight = FontWeight.Bold,
-                            color = GreenDark,
-                            fontSize = 18.sp
-                        )
+                            Text(
+                                text = "Pinch to zoom and drag to view details",
+                                color = TextGrey,
+                                fontSize = 11.sp
+                            )
+                        }
 
                         IconButton(
                             onClick = {
-                                dialog = null
+                                isFullScreen = !isFullScreen
+
+                                rotation = if (isFullScreen) 90f else 0f
+
+                                scale = 1f
+                                offsetX = 0f
+                                offsetY = 0f
                             }
+                        ) {
+                            Icon(
+                                imageVector = if (isFullScreen)
+                                    Icons.Default.FullscreenExit
+                                else
+                                    Icons.Default.Fullscreen,
+                                contentDescription = "Toggle full screen",
+                                tint = GreenDark
+                            )
+                        }
+
+                        IconButton(
+                            onClick = { dialog = null }
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -605,43 +648,61 @@ fun MainHomeRoute(
                         }
                     }
 
-                    // Certificate Image
                     Box(
                         modifier = Modifier
+                            .weight(1f, fill = isFullScreen)
                             .fillMaxWidth()
-                            .wrapContentHeight()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Color(0xFFF5F5F5)),
+                            .then(
+                                if (isFullScreen) {
+                                    Modifier
+                                } else {
+                                    Modifier.heightIn(max = 650.dp)
+                                }
+                            )
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(Color(0xFFF3F6F5))
+                            .clipToBounds(),
                         contentAlignment = Alignment.Center
                     ) {
-
                         Image(
                             bitmap = d.image,
                             contentDescription = "Candidate Certificate",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 650.dp)
+                                .then(
+                                    if (isFullScreen) {
+                                        Modifier.fillMaxSize()
+                                    } else {
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(max = 620.dp)
+                                    }
+                                )
                                 .graphicsLayer {
-                                    scaleX = scale
-                                    scaleY = scale
+                                    val imageSize =
+                                        if (isFullScreen) 1.5f else 1f
+
+                                    scaleX = scale * imageSize
+                                    scaleY = scale * imageSize
+
+                                    rotationZ = rotation
+
                                     translationX = offsetX
                                     translationY = offsetY
                                 }
                                 .pointerInput(Unit) {
                                     detectTransformGestures { _, pan, zoom, _ ->
+                                        val nextScale =
+                                            (scale * zoom).coerceIn(1f, 5f)
 
-                                        val newScale = (scale * zoom)
-                                            .coerceIn(1f, 4f)
+                                        scale = nextScale
 
-                                        scale = newScale
-
-                                        if (newScale > 1f) {
-                                            offsetX += pan.x
-                                            offsetY += pan.y
-                                        } else {
+                                        if (nextScale <= 1f) {
                                             offsetX = 0f
                                             offsetY = 0f
+                                        } else {
+                                            offsetX += pan.x * 2f
+                                            offsetY += pan.y * 2f
                                         }
                                     }
                                 }
@@ -661,27 +722,65 @@ fun MainHomeRoute(
                         )
                     }
 
-                    Spacer(modifier = Modifier.height(8.dp))
+                    if (!isFullScreen) {
+                        Spacer(Modifier.height(9.dp))
 
-                    Text(
-                        text = "Pinch to zoom • Double tap to zoom in/out",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 4.dp),
-                        color = Color.Gray,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center
-                    )
+                        Text(
+                            text = "Pinch to zoom • Drag to move • Double tap to reset • Full screen to expand",
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color.Gray,
+                            fontSize = 11.sp,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             }
         }
 
         is HomeDialog.NotAvailable -> AlertDialog(
             onDismissRequest = { dialog = null },
-            icon = { Icon(Icons.Filled.Info, null, tint = GreenMid) },
-            title = { Text(d.title, fontWeight = FontWeight.Bold) },
-            text = { Text(d.message) },
-            confirmButton = { TextButton({ dialog = null }) { Text("Got it") } },
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp),
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                dismissOnClickOutside = false,
+                dismissOnBackPress = true
+            ),
+            icon = {
+                Icon(
+                    Icons.Filled.Info,
+                    null,
+                    tint = GreenMid
+                )
+            },
+            title = {
+                Text(
+                    d.title,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(d.message)
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { dialog = null }
+                ) {
+                    Text("Cancel")
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        dialog = null
+                        clearTrainingSearch()
+                        actions.onCandidateDetails()
+                    }
+                ) {
+                    Text("Got it")
+                }
+            },
             containerColor = Color.White
         )
         HomeDialog.Logout -> AlertDialog(
@@ -771,6 +870,7 @@ fun MainHomeScreen(
     snackbar: SnackbarHostState,
     onSearchItemClick: (SearchItem) -> Unit,
     onCandidateDetails: () -> Unit,
+    onProfileUpdateRestricted: () -> Unit,
     onTrainingDetails: () -> Unit,
     onLanguage: () -> Unit,
     onNotification: () -> Unit,
@@ -845,7 +945,13 @@ fun MainHomeScreen(
                     percent = state.totalPercentage,
                     compact = compact,
                     enrolled = state.batchEnrollment,
-                    onCompleteNow = onCandidateDetails,
+                    onCompleteNow = {
+                        if (state.batchEnrollment.equals("Y", ignoreCase = true)) {
+                            onProfileUpdateRestricted()
+                        } else {
+                            onCandidateDetails()
+                        }
+                    },
                     modifier = Modifier
                         .content()
                         .padding(horizontal = 16.dp)
@@ -1398,7 +1504,7 @@ private fun ProfileCard(
     onCompleteNow: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val complete = enrolled == "Y"
+    val complete = enrolled.equals("Y", ignoreCase = true)
     val shape = RoundedCornerShape(22.dp)
 
     val ringSize = if (compact) 76.dp else 86.dp
@@ -1508,9 +1614,21 @@ private fun ProfileCard(
                 overflow = TextOverflow.Ellipsis
             )
 
-            if (!complete) {
+            if (percent >= 100f) {
+                Spacer(Modifier.height(7.dp))
                 Spacer(Modifier.height(6.dp))
-
+                Text(
+                    text = "Update now →",
+                    color = GreenDark,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(onClick = onCompleteNow)
+                        .padding(vertical = 3.dp)
+                )
+            } else {
+                Spacer(Modifier.height(6.dp))
                 Text(
                     text = "Complete now →",
                     color = GreenDark,
