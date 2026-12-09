@@ -19,6 +19,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresPermission
@@ -56,6 +57,9 @@ import com.kaushalpanjee.databinding.AttendanceFragmentBinding
 import com.kaushalpanjee.model.kyc_resp_pojo.XstreamCommonMethods
 import com.kaushalpanjee.model.kyc_resp_pojo.XstreamCommonMethods.respDecodedXmlToPojoAuth
 import com.kaushalpanjee.uidai.capture.CaptureResponse
+import com.nic.faceauth.sdk.FaceAuthSDK
+import com.nic.faceauth.sdk.contract.FaceAuthContract
+import com.nic.faceauth.sdk.models.FaceAuthResult
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.security.SecureRandom
@@ -75,6 +79,9 @@ class AttendanceFragment:
     private val commonViewModel: CommonViewModel by activityViewModels()
     private lateinit var fusedLocationClient: FusedLocationProviderClient
     private val neededPermissions = arrayOf(Manifest.permission.CAMERA)
+
+    private var faceEmbedding = ""
+
 
     private var name = ""
     private var dob = ""
@@ -107,6 +114,28 @@ class AttendanceFragment:
       var radius: Float = 100f
 
 
+
+
+/*
+    private val startForAuthentication =
+        registerForActivityResult(FaceAuthContract()) { result: FaceAuthResult ->
+            handleFaceAuthResult(result)
+        }
+
+    private val cameraPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { isGranted ->
+        if (isGranted) {
+            launchFaceSdk()
+        } else {
+            Toast.makeText(
+                requireContext(),
+                "Camera permission required for FaceAuth SDK",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+*/
 
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
@@ -685,6 +714,8 @@ class AttendanceFragment:
                 //  val authURL = "http://10.247.252.95:8080/NicASAServer/ASAMain" //preProd
                 val authURL = "http://10.247.252.93:8080/NicASAServer/ASAMain"  //Prod
 
+
+
                 // Record the start time for elapsed time computation
                 startTime = SystemClock.elapsedRealtime()
 
@@ -724,170 +755,306 @@ class AttendanceFragment:
         }
     }
 
+    @SuppressLint("SuspiciousIndentation")
     private fun collectFaceAuthResponse() {
+
         lifecycleScope.launch {
             try {
+
                 collectLatestLifecycleFlow(commonViewModel.postOnAUAFaceAuthNREGA) { resource ->
+
                     when (resource) {
+
                         is Resource.Loading -> {
+                            // Progress already handled by API calling method.
                         }
 
                         is Resource.Error -> {
+
                             hideProgressBar()
-                            resource.error?.let { errorResponse ->
-                                toastShort(errorResponse.message)
-                                log("EKYCDATA", errorResponse.message ?: "Unknown error message")
-                            } ?: run {
-                                toastShort("Nothing to show pls try again")
-                            }
+
+                            val errorMessage = resource.error?.message
+                                ?: "Nothing to show. Please try again."
+
+                            log("EKYCDATA", "API Error: $errorMessage")
+                            toastShort(errorMessage)
                         }
 
                         is Resource.Success -> {
 
-                            resource.data?.body()?.let { uidaiData: UidaiResp ->
-                                try {
-                                    val kycResp = XstreamCommonMethods.respDecodedXmlToPojoEkyc(
-                                        uidaiData.PostOnAUA_Face_authResult
+                            try {
+
+                                val uidaiData = resource.data?.body()
+
+                                if (uidaiData == null) {
+                                    hideProgressBar()
+                                    log("EKYCDATA", "Response body is NULL")
+                                    toastShort("UIDAI response body is null")
+                                    return@collectLatestLifecycleFlow
+                                }
+
+                                // IMPORTANT: Read d first, then fallback.
+                                val result = uidaiData.d
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: uidaiData.PostOnAUA_Face_authResult
+                                        ?.takeIf { it.isNotBlank() }
+
+                                if (result.isNullOrBlank()) {
+                                    hideProgressBar()
+                                    log(
+                                        "EKYCDATA",
+                                        "Both d and PostOnAUA_Face_authResult are empty"
+                                    )
+                                    toastShort("UIDAI authentication response is empty")
+                                    return@collectLatestLifecycleFlow
+                                }
+
+                                log("EKYCDATA", "UIDAI XML received. Length: ${result.length}")
+
+                                val kycResp =
+                                    XstreamCommonMethods.respDecodedXmlToPojoEkyc(result)
+
+                                if (kycResp == null) {
+                                    hideProgressBar()
+                                    log("EKYCDATA", "KYC response parsing returned NULL")
+                                    toastShort("Unable to parse UIDAI response")
+                                    return@collectLatestLifecycleFlow
+                                }
+
+                                log(
+                                    "EKYCDATA",
+                                    "KYC parsed. Success: ${kycResp.isSuccess}, Error: ${kycResp.err}"
+                                )
+
+                                if (kycResp.isSuccess) {
+
+                                    val uidData = kycResp.uidData
+
+                                    if (uidData == null) {
+                                        hideProgressBar()
+                                        toastShort("UIDAI user data is missing")
+                                        return@collectLatestLifecycleFlow
+                                    }
+
+                                    val poi = uidData.poi
+                                    val poa = uidData.poa
+                                    val photoBase64 = uidData.pht
+
+                                    if (photoBase64.isNullOrBlank()) {
+                                        hideProgressBar()
+                                        toastShort("UIDAI photo is missing")
+                                        return@collectLatestLifecycleFlow
+                                    }
+
+                                    val bytes = try {
+                                        Base64.decode(
+                                            photoBase64,
+                                            Base64.DEFAULT
+                                        )
+                                    } catch (e: IllegalArgumentException) {
+                                        hideProgressBar()
+                                        log("EKYCDATA", "Photo Base64 decoding failed")
+                                        toastShort("Invalid UIDAI photo data")
+                                        return@collectLatestLifecycleFlow
+                                    }
+
+                                    val bitmap = BitmapFactory.decodeByteArray(
+                                        bytes,
+                                        0,
+                                        bytes.size
                                     )
 
-
-                                    log("EKYCDATA", kycResp.toString())
-
-                                    if (kycResp.isSuccess) {
-                                        val bytes: ByteArray =
-                                            Base64.decode(kycResp.uidData.pht, Base64.DEFAULT)
-                                        var bitmap =
-                                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-
-                                        userPhotoUIADI = bitmap
-                                        ekycImage = kycResp.uidData.pht ?: ""
-
-
-
-
-                                        name = kycResp.uidData.poi.name ?: "N/A"
-                                        photo = kycResp.uidData.pht ?: "N/A"
-                                        gender = kycResp.uidData.poi.gender ?: "N/A"
-                                        dob = kycResp.uidData.poi.dob ?: "N/A"
-                                        careOf = kycResp.uidData.poa.co ?: "N/A"
-                                        state = kycResp.uidData.poa.state ?: "N/A"
-                                        dist = kycResp.uidData.poa.dist ?: "N/A"
-                                        block = kycResp.uidData.poa.subdist ?: "N/A"
-
-                                        village = kycResp.uidData.poa.vtc ?: "N/A"
-                                        street = kycResp.uidData.poa.loc ?: "N/A"
-                                        po = kycResp.uidData.poa.po ?: "N/A"
-                                        pinCode = kycResp.uidData.poa.pc ?: "N/A"
-
-
-
-                                        val currentDate = LocalDate.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))
-                                        val currentTime = LocalTime.now()
-                                        val formattedTime = currentTime.format(DateTimeFormatter.ofPattern("HH:mm:ss"))  // 24-hour format
-                                        val timeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
-
-
+                                    if (bitmap == null) {
                                         hideProgressBar()
-
-                                        if (attendanceFlag== "checkin")
-                                        {
-
-
-                                            commonViewModel.insertOjtAttendance(
-                                                InsertOjtReq(
-                                                    BuildConfig.VERSION_NAME,
-                                                    userPreferences.getUseID(),
-                                                    batchId.toInt(),
-                                                    workplaceId.toInt(),
-                                                    employerId.toInt(),
-                                                    AppUtil.getAndroidId(requireContext()),
-                                                    formattedTime,
-                                                    "",
-                                                    currentDate,
-                                                    "",
-                                                    latitude.toString(),
-                                                    longitude.toString(),
-                                                    ""
-                                                ),AppUtil.getSavedTokenPreference(requireContext()))
-                                        }
-
-                                        else{
-
-                                            val checkInTime = LocalTime.parse(checkIn, timeFormatter)
-                                            val checkOutTime = LocalTime.parse(formattedTime, timeFormatter)
-                                            val duration = Duration.between(checkInTime, checkOutTime)
-
-
-                                            val hours = duration.toHours()
-                                            val minutes = (duration.toMinutes() % 60)
-                                            val seconds = (duration.seconds % 60)
-
-                                            val totalHoursValue = String.format("%02d:%02d:%02d", hours, minutes, seconds)
-
-
-                                            commonViewModel.insertOjtAttendance(
-                                                InsertOjtReq(
-                                                    BuildConfig.VERSION_NAME,
-                                                    userPreferences.getUseID(),
-                                                    batchId.toInt(),
-                                                    workplaceId.toInt(),
-                                                    employerId.toInt(),
-                                                    AppUtil.getAndroidId(requireContext()),
-                                                    "",
-                                                    formattedTime,
-                                                    currentDate,
-                                                    totalHoursValue,
-                                                    latitude.toString(),
-                                                    longitude.toString(),
-                                                    ""
-                                                ),AppUtil.getSavedTokenPreference(requireContext()))
-
-                                        }
-
-                                        collectInsertResponse()
-
-
+                                        toastShort("Unable to decode UIDAI photo")
+                                        return@collectLatestLifecycleFlow
                                     }
-                                    else {
-                                        hideProgressBar()
-                                        val decodedRar = decodeBase64(kycResp.rar)
-                                        decodedRar?.let { decodedRarParsed ->
-                                            val authRes = respDecodedXmlToPojoAuth(decodedRarParsed)
-                                            val errorDesc =
-                                                XstreamCommonMethods.getAuthErrorDescription(authRes.info)
-                                            log("EKYCDATA", errorDesc)
 
-                                            toastShort("EKYCDATA: Failed")
-                                            findNavController().navigateUp()
-                                        } ?: toastShort("Getting Error")
-                                    }
-                                }
-                                catch (e: Exception) {
+                                    // Set UIDAI details.
+                                    userPhotoUIADI = bitmap
+                                    ekycImage = photoBase64
+
+                                    name = poi?.name ?: "N/A"
+                                    photo = photoBase64
+                                    gender = poi?.gender ?: "N/A"
+                                    dob = poi?.dob ?: "N/A"
+
+                                    careOf = poa?.co ?: "N/A"
+                                    state = poa?.state ?: "N/A"
+                                    dist = poa?.dist ?: "N/A"
+                                    block = poa?.subdist ?: "N/A"
+                                    village = poa?.vtc ?: "N/A"
+                                    street = poa?.loc ?: "N/A"
+                                    po = poa?.po ?: "N/A"
+                                    pinCode = poa?.pc ?: "N/A"
+
+                                    val currentDate = LocalDate.now().format(
+                                        DateTimeFormatter.ofPattern("dd-MM-yyyy")
+                                    )
+
+                                    val currentTime = LocalTime.now()
+
+                                    val formattedTime = currentTime.format(
+                                        DateTimeFormatter.ofPattern("HH:mm:ss")
+                                    )
+
+                                    val timeFormatter =
+                                        DateTimeFormatter.ofPattern("HH:mm:ss")
+
                                     hideProgressBar()
-                                    toastShort("going back2")
-                                    findNavController().navigateUp()
-                                    e.printStackTrace()
-                                    log("EKYCDATA", "Error processing KYC response: ${e.message}")
-                                    toastShort("Error processing KYC response")
 
+                                    if (attendanceFlag == "checkin") {
+
+                                        commonViewModel.insertOjtAttendance(
+                                            InsertOjtReq(
+                                                BuildConfig.VERSION_NAME,
+                                                userPreferences.getUseID(),
+                                                batchId.toInt(),
+                                                workplaceId.toInt(),
+                                                employerId.toInt(),
+                                                AppUtil.getAndroidId(requireContext()),
+                                                formattedTime,
+                                                "",
+                                                currentDate,
+                                                "",
+                                                latitude.toString(),
+                                                longitude.toString(),
+                                                ""
+                                            ),
+                                            AppUtil.getSavedTokenPreference(requireContext())
+                                        )
+
+                                    } else {
+
+                                        val checkInTime = LocalTime.parse(
+                                            checkIn,
+                                            timeFormatter
+                                        )
+
+                                        val checkOutTime = LocalTime.parse(
+                                            formattedTime,
+                                            timeFormatter
+                                        )
+
+                                        var duration = Duration.between(
+                                            checkInTime,
+                                            checkOutTime
+                                        )
+
+                                        // Handle checkout after midnight.
+                                        if (duration.isNegative) {
+                                            duration = duration.plusDays(1)
+                                        }
+
+                                        val hours = duration.toHours()
+                                        val minutes = duration.toMinutes() % 60
+                                        val seconds = duration.seconds % 60
+
+                                        val totalHoursValue = String.format(
+                                            "%02d:%02d:%02d",
+                                            hours,
+                                            minutes,
+                                            seconds
+                                        )
+
+                                        commonViewModel.insertOjtAttendance(
+                                            InsertOjtReq(
+                                                BuildConfig.VERSION_NAME,
+                                                userPreferences.getUseID(),
+                                                batchId.toInt(),
+                                                workplaceId.toInt(),
+                                                employerId.toInt(),
+                                                AppUtil.getAndroidId(requireContext()),
+                                                "",
+                                                formattedTime,
+                                                currentDate,
+                                                totalHoursValue,
+                                                latitude.toString(),
+                                                longitude.toString(),
+                                                ""
+                                            ),
+                                            AppUtil.getSavedTokenPreference(requireContext())
+                                        )
+                                    }
+
+                                    // Collect attendance API response.
+                                    collectInsertResponse()
+
+                                } else {
+
+                                    hideProgressBar()
+
+                                    val decodedRar = try {
+                                        kycResp.rar?.let { rar ->
+                                            String(
+                                                Base64.decode(
+                                                    rar,
+                                                    Base64.DEFAULT
+                                                ),
+                                                Charsets.UTF_8
+                                            )
+                                        }
+                                    } catch (e: Exception) {
+                                        null
+                                    }
+
+                                    val authRes = decodedRar?.let { xml ->
+                                        XstreamCommonMethods.respDecodedXmlToPojoAuth(xml)
+                                    }
+
+                                /*    val authErrCode = authRes?.err
+
+                                    val errorDesc =
+                                        XstreamCommonMethods.getAuthErrorDescription(
+                                            authErrCode
+                                        )
+
+                                    log(
+                                        "EKYCDATA",
+                                        "UIDAI authentication failed. Error code: ${kycResp.err}"
+                                    )
+
+                                    log(
+                                        "EKYCDATA",
+                                        "Auth error code: ${authErrCode ?: "N/A"}"
+                                    )
+*/
+                                    toastShort(
+                                       "UIDAI authentication failed"
+                                    )
                                 }
-                            } ?: toastShort("Server error from uidai. Please try again.")
 
+                            } catch (e: Exception) {
+
+                                hideProgressBar()
+
+                                e.printStackTrace()
+
+                                log(
+                                    "EKYCDATA",
+                                    "Error processing KYC response: ${e.message}"
+                                )
+
+                                toastShort("Error processing KYC response")
+                            }
                         }
                     }
                 }
+
             } catch (e: Exception) {
+
                 e.printStackTrace()
+
                 hideProgressBar()
-                toastShort("going back4")
-                findNavController().navigateUp()
 
-                log("EKYCDATA", "Unhandled error: ${e.message}")
+                log(
+                    "EKYCDATA",
+                    "Unhandled error: ${e.message}"
+                )
+
                 toastShort("An unexpected error occurred. Please try again.")
-
             }
         }
-
     }
 
     private fun collectInsertResponse() {
@@ -957,6 +1124,92 @@ class AttendanceFragment:
         builder.setCancelable(false)
         builder.create().show()
     }
+
+
+
+/*
+    private fun startAuthentication() {
+        if (ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        } else {
+            launchFaceSdk()
+        }
+    }
+
+    private fun launchFaceSdk() {
+        val rawEmbedding = faceEmbedding.trim()
+            .removePrefix("[")
+            .removeSuffix("]")
+
+        val embeddingFloatArray = rawEmbedding.split(",")
+            .mapNotNull { it.trim().toFloatOrNull() }
+            .toFloatArray()
+
+        if (embeddingFloatArray.isEmpty() || embeddingFloatArray.all { it == 0f }) {
+            Toast.makeText(
+                requireContext(),
+                "Valid registered face data not found.",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+
+        registeredEmbedding = embeddingFloatArray
+        faceEmbedding = rawEmbedding
+
+        FaceAuthSDK.authenticate(embeddingFloatArray, startForAuthentication)
+    }
+
+    private fun handleFaceAuthResult(result: FaceAuthResult) {
+        if (!result.isSuccess) {
+            val errorMsg = result.errorMessage ?: "Unknown error"
+            Log.e("FACE_AUTH", "ERROR [Event: ${result.eventType}]: $errorMsg")
+            showFaceRegDialog(requireContext(), "Alert", "Face does not match! Please try again.")
+            return
+        }
+
+        if (!result.eventType.equals("auth", ignoreCase = true)) {
+            Log.w("FACE_AUTH", "Ignored non-auth event: ${result.eventType}")
+            return
+        }
+
+        Log.d(
+            "FACE_AUTH",
+            "Auth Result -> isMatch: ${result.isMatch}, similarity: ${String.format("%.2f%%", result.similarityPercentage)}"
+        )
+
+        if (result.isMatch) {
+            onAuthVerifiedCallback?.invoke()
+        } else {
+            showFaceRegDialog(
+                requireContext(),
+                "Authentication Failed",
+                "Face does not match! Please try again."
+            )
+        }
+    }
+
+    private fun showFaceRegDialog(context: Context, title: String, message: String) {
+        val builder = androidx.appcompat.app.AlertDialog.Builder(context)
+        builder.setTitle(title)
+        builder.setMessage(message)
+
+        builder.setPositiveButton("Try Again") { dialog, _ ->
+            dialog.dismiss()
+            startAuthentication()
+        }
+
+        builder.setNegativeButton("Cancel") { dialog, _ ->
+            dialog.dismiss()
+        }
+
+        val dialog = builder.create()
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.show()
+    }
+    */
+
 
 }
 

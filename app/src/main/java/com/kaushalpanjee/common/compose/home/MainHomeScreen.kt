@@ -1896,7 +1896,8 @@ private fun JourneyCard(steps: List<JourneyStep>, compact: Boolean, modifier: Mo
                         Connector(
                             Modifier.weight(1f),
                             visible = i < steps.lastIndex,
-                            solid = step.status == StepStatus.Completed &&
+                            solid = i < steps.lastIndex &&
+                                    step.status == StepStatus.Completed &&
                                     steps[i + 1].status != StepStatus.Upcoming,
                             color = GreenAccent
                         )

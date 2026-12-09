@@ -44,6 +44,7 @@ import com.kaushalpanjee.core.util.AppUtil
 import com.kaushalpanjee.core.util.Resource
 import com.kaushalpanjee.core.util.copyToClipboard
 import com.kaushalpanjee.core.util.decodeBase64
+import com.kaushalpanjee.core.util.log
 import com.kaushalpanjee.core.util.toastLong
 import com.kaushalpanjee.core.util.toastShort
 import com.kaushalpanjee.databinding.FragmentRegisterBinding
@@ -419,6 +420,7 @@ class RegisterFragment :
         }
     }
 
+
     private fun collectFaceAuthResponse() {
 
         lifecycleScope.launch {
@@ -445,26 +447,38 @@ class RegisterFragment :
                                 ?: "Face authentication failed."
                         )
 
+                        // If error response contains UIDAI transaction details
                         resource.data?.body()?.let { uidaiData ->
 
                             runCatching {
 
-                                val response =
-                                    XstreamCommonMethods.respDecodedXmlToPojoEkyc(
-                                        uidaiData.PostOnAUA_Face_authResult
-                                    )
+                                val resultXml = uidaiData.d
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: uidaiData.PostOnAUA_Face_authResult
+                                        ?.takeIf { it.isNotBlank() }
 
-                                commonViewModel.insertAadhaarTxn(
-                                    InsertAadhaarTxnReq(
-                                        response.txn,
-                                        appTxn,
-                                        response.ret,
-                                        response.code
+                                if (!resultXml.isNullOrBlank()) {
+
+                                    val response =
+                                        XstreamCommonMethods.respDecodedXmlToPojoEkyc(
+                                            resultXml
+                                        )
+
+                                    commonViewModel.insertAadhaarTxn(
+                                        InsertAadhaarTxnReq(
+                                            response.txn,
+                                            appTxn,
+                                            response.ret,
+                                            response.code
+                                        )
                                     )
-                                )
+                                }
 
                             }.onFailure {
-                                it.printStackTrace()
+                                log(
+                                    "EKYCDATA",
+                                    "Error processing failed transaction: ${it.message}"
+                                )
                             }
                         }
                     }
@@ -488,11 +502,32 @@ class RegisterFragment :
 
                         try {
 
-                            val response =
-                                XstreamCommonMethods.respDecodedXmlToPojoEkyc(
-                                    uidaiData.PostOnAUA_Face_authResult
+                            // Prefer d; fallback to PostOnAUA_Face_authResult
+                            val resultXml = uidaiData.d
+                                ?.takeIf { it.isNotBlank() }
+                                ?: uidaiData.PostOnAUA_Face_authResult
+                                    ?.takeIf { it.isNotBlank() }
+
+                            if (resultXml.isNullOrBlank()) {
+
+                                if (!isUserCreationActive) {
+                                    updateFaceAuthLoading(false)
+                                }
+
+                                toastShort(
+                                    "UIDAI response is empty. Please try again."
                                 )
 
+                                return@collectLatestLifecycleFlow
+                            }
+
+                            // Parse UIDAI response
+                            val response =
+                                XstreamCommonMethods.respDecodedXmlToPojoEkyc(
+                                    resultXml
+                                )
+
+                            // Insert Aadhaar transaction
                             commonViewModel.insertAadhaarTxn(
                                 InsertAadhaarTxnReq(
                                     response.txn,
@@ -502,18 +537,25 @@ class RegisterFragment :
                                 )
                             )
 
+                            // Check authentication result
                             if (!response.isSuccess) {
 
-                                updateFaceAuthLoading(false)
+                                if (!isUserCreationActive) {
+                                    updateFaceAuthLoading(false)
+                                }
 
                                 val decoded = decodeBase64(response.rar)
 
-                                val description = decoded?.let {
-                                    val auth = respDecodedXmlToPojoAuth(it)
+                                val description = decoded
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let { decodedXml ->
 
-                                    XstreamCommonMethods
-                                        .getAuthErrorDescription(auth.info)
-                                }
+                                        val auth =
+                                            respDecodedXmlToPojoAuth(decodedXml)
+
+                                        XstreamCommonMethods
+                                            .getAuthErrorDescription(auth.info)
+                                    }
 
                                 toastShort(
                                     description
@@ -523,42 +565,98 @@ class RegisterFragment :
                                 return@collectLatestLifecycleFlow
                             }
 
+                            // Successful KYC response
                             val uid = response.uidData
 
-                            val bytes = android.util.Base64.decode(
-                                uid.pht,
-                                android.util.Base64.DEFAULT
-                            )
+                            if (uid == null) {
 
-                            userPhotoUIADI =
+                                updateFaceAuthLoading(false)
+
+                                toastShort(
+                                    "Aadhaar details not received."
+                                )
+
+                                return@collectLatestLifecycleFlow
+                            }
+
+                            // Validate Aadhaar photo
+                            val photoBase64 = uid.pht
+
+                            if (photoBase64.isNullOrBlank()) {
+
+                                updateFaceAuthLoading(false)
+
+                                toastShort(
+                                    "Aadhaar photo not received."
+                                )
+
+                                return@collectLatestLifecycleFlow
+                            }
+
+                            // Decode photo safely
+                            val bitmap = try {
+
+                                val bytes = android.util.Base64.decode(
+                                    photoBase64,
+                                    android.util.Base64.DEFAULT
+                                )
+
                                 BitmapFactory.decodeByteArray(
                                     bytes,
                                     0,
                                     bytes.size
                                 )
 
-                            photo = uid.pht ?: ""
-                            name = uid.poi.name ?: "N/A"
-                            gender = uid.poi.gender ?: "N/A"
-                            dob = uid.poi.dob ?: "N/A"
-                            careOf = uid.poa.co ?: "N/A"
-                            state = uid.poa.state ?: "N/A"
-                            dist = uid.poa.dist ?: "N/A"
-                            block = uid.poa.subdist ?: "N/A"
-                            village = uid.poa.vtc ?: "N/A"
-                            street = uid.poa.loc ?: "N/A"
-                            po = uid.poa.po ?: "N/A"
-                            pinCode = uid.poa.pc ?: "N/A"
+                            } catch (e: Exception) {
+                                null
+                            }
 
-                            // Keep loading active until Create User API completes (success or fail).
+                            if (bitmap == null) {
+
+                                updateFaceAuthLoading(false)
+
+                                toastShort(
+                                    "Unable to process Aadhaar photo."
+                                )
+
+                                return@collectLatestLifecycleFlow
+                            }
+
+                            userPhotoUIADI = bitmap
+
+                            // Save Aadhaar details
+                            photo = photoBase64
+
+                            name = uid.poi?.name ?: "N/A"
+                            gender = uid.poi?.gender ?: "N/A"
+                            dob = uid.poi?.dob ?: "N/A"
+
+                            careOf = uid.poa?.co ?: "N/A"
+                            state = uid.poa?.state ?: "N/A"
+                            dist = uid.poa?.dist ?: "N/A"
+                            block = uid.poa?.subdist ?: "N/A"
+                            village = uid.poa?.vtc ?: "N/A"
+                            street = uid.poa?.loc ?: "N/A"
+                            po = uid.poa?.po ?: "N/A"
+                            pinCode = uid.poa?.pc ?: "N/A"
+
+                            // Keep loading active until Create User API completes
                             isUserCreationActive = true
                             faceAuthLoading = true
                             faceAuthRequestInProgress = true
+
                             createUserAfterFaceAuth()
 
                         } catch (e: Exception) {
 
-                            updateFaceAuthLoading(false)
+                            if (!isUserCreationActive) {
+                                updateFaceAuthLoading(false)
+                            }
+
+                            log(
+                                "EKYCDATA",
+                                "Error processing KYC response: ${e.message}"
+                            )
 
                             e.printStackTrace()
 

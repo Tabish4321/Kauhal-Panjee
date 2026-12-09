@@ -18,6 +18,7 @@ import android.view.KeyEvent
 import android.view.View
 import android.widget.ImageView
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.ActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.ActivityCompat
@@ -150,216 +151,7 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
     }
 
 
-    @SuppressLint("SuspiciousIndentation")
-    private fun collectFaceAuthResponse() {
-        lifecycleScope.launch {
-            try {
-                collectLatestLifecycleFlow(commonViewModel.postOnAUAFaceAuthNREGA) { resource ->
-                    when (resource) {
-                        is Resource.Loading -> {
-                            hideProgressBar()
-                        }
 
-                        is Resource.Error -> {
-                            hideProgressBar()
-                            resource.error?.let { errorResponse ->
-                                findNavController().navigateUp()
-                                toastShort(errorResponse.message)
-                            } ?: run {
-                                toastShort("Nothing to show pls try again")
-                            }
-
-                            resource.data?.body()?.let { uidaiData: UidaiResp ->
-
-                                val kycResp = XstreamCommonMethods.respDecodedXmlToPojoEkyc(
-                                    uidaiData.PostOnAUA_Face_authResult
-                                )
-
-                                commonViewModel.insertAadhaarTxn(InsertAadhaarTxnReq(kycResp.txn,appTxn,kycResp.ret,kycResp.code))
-                            }
-
-                        }
-
-                        is Resource.Success -> {
-
-                            resource.data?.body()?.let { uidaiData: UidaiResp ->
-                                try {
-                                    val kycResp = XstreamCommonMethods.respDecodedXmlToPojoEkyc(
-                                        uidaiData.PostOnAUA_Face_authResult
-                                    )
-
-                                    commonViewModel.insertAadhaarTxn(InsertAadhaarTxnReq(kycResp.txn,appTxn,kycResp.ret,kycResp.code))
-
-                                    if (kycResp.isSuccess) {
-                                        val bytes: ByteArray =
-                                            Base64.decode(kycResp.uidData.pht, Base64.DEFAULT)
-                                        var bitmap =
-                                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-
-                                        userPhotoUIADI = bitmap
-                                        ekycImage = kycResp.uidData.pht ?: ""
-
-
-
-
-                                        name = kycResp.uidData.poi.name ?: "N/A"
-                                        photo = kycResp.uidData.pht ?: "N/A"
-                                        gender = kycResp.uidData.poi.gender ?: "N/A"
-                                        dob = kycResp.uidData.poi.dob ?: "N/A"
-                                        careOf = kycResp.uidData.poa.co ?: "N/A"
-                                        state = kycResp.uidData.poa.state ?: "N/A"
-                                        dist = kycResp.uidData.poa.dist ?: "N/A"
-                                        block = kycResp.uidData.poa.subdist ?: "N/A"
-
-                                        village = kycResp.uidData.poa.vtc ?: "N/A"
-                                        street = kycResp.uidData.poa.loc ?: "N/A"
-                                        po = kycResp.uidData.poa.po ?: "N/A"
-                                        pinCode = kycResp.uidData.poa.pc ?: "N/A"
-
-
-                                        // Output the result
-                                        lifecycleScope.launch {
-
-
-                                            val encryptedAadhaarString =
-                                                AppUtil.getSavedAadhaarPreference(requireContext())
-                                            val encryptedName =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    name,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-                                            val encryptedGender =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    gender,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-                                            val encryptedDob =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    dob,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-                                            val encryptedState =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    state,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-                                            val encryptedDist =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    dist,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-                                            val encryptedBlock =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    block,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-                                            val encryptedPo =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    po,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-                                            val encryptedVillage =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    village,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-                                            val encryptedPinCode =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    pinCode,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-                                            val encryptedCareOf =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    careOf,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-                                            val encryptedStreet =
-                                                AESCryptography.encryptIntoBase64String(
-                                                    street,
-                                                    AppConstant.Constants.ENCRYPT_KEY,
-                                                    AppConstant.Constants.ENCRYPT_IV_KEY
-                                                )
-
-
-
-
-
-                                            commonViewModel.aadhaarRekycApi(
-                                                AadhaarRekycReq(
-                                                    photo,
-                                                    encryptedAadhaarString,
-                                                    BuildConfig.VERSION_NAME,
-                                                    encryptedBlock,
-                                                    encryptedName,
-                                                    encryptedCareOf,
-                                                    encryptedDob,
-                                                    encryptedDist,
-                                                    encryptedGender,
-                                                    encryptedPinCode,
-                                                    encryptedPo,
-                                                    encryptedState,
-                                                    encryptedStreet,
-                                                    encryptedVillage,
-                                                    AppUtil.getAndroidId(requireContext()),
-                                                    userPreferences.getUseID()
-                                                ), AppUtil.getSavedTokenPreference(requireContext())
-                                            )
-
-                                            collectAadharRekycResponse()
-
-
-                                        }
-
-                                        hideProgressBar()
-
-
-                                    } else {
-                                        hideProgressBar()
-                                        val decodedRar = decodeBase64(kycResp.rar)
-                                        decodedRar?.let { decodedRarParsed ->
-                                            val authRes = respDecodedXmlToPojoAuth(decodedRarParsed)
-                                            val errorDesc =
-                                                XstreamCommonMethods.getAuthErrorDescription(authRes.info)
-                                            log("EKYCDATA", errorDesc)
-
-                                            toastShort("EKYCDATA: Failed")
-                                            findNavController().navigateUp()
-                                        } ?: toastShort("Getting Error")
-                                    }
-                                } catch (e: Exception) {
-                                    hideProgressBar()
-                                    findNavController().navigateUp()
-                                    e.printStackTrace()
-                                    toastShort("Error processing KYC response")
-                                    commonViewModel.insertAadhaarTxn(InsertAadhaarTxnReq("",appTxn,"N",""))
-
-                                }
-                            } ?: toastShort("Server error from uidai. Please try again.")
-
-                        }
-                    }
-                }
-            } catch (e: Exception) {
-                e.printStackTrace()
-                hideProgressBar()
-                findNavController().navigateUp()
-
-                log("EKYCDATA", "Unhandled error: ${e.message}")
-                toastShort("An unexpected error occurred. Please try again.")
-
-            }
-        }
-    }
 
     @SuppressLint("SuspiciousIndentation")
     private fun showBottomSheet(
@@ -471,7 +263,7 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
 
 
     private fun createPidOptions(txnId: String, purpose: String): String {
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + "<PidOptions ver=\"1.0\" env=\"$PRODUCTION\">\n" + "   <Opts fCount=\"\" fType=\"\" iCount=\"\" iType=\"\" pCount=\"\" pType=\"\" format=\"\" pidVer=\"2.0\" timeout=\"\" otp=\"\" wadh=\"${AppConstant.Constants.WADH_KEY}\" posh=\"\" />\n" + "   <CustOpts>\n" + "      <Param name=\"txnId\" value=\"${txnId}\"/>\n" + "      <Param name=\"purpose\" value=\"$purpose\"/>\n" + "      <Param name=\"language\" value=\"$LANGUAGE}\"/>\n" + "   </CustOpts>\n" + "</PidOptions>"
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n" + "<PidOptions ver=\"1.0\" env=\"$PRODUCTION\">\n" + "   <Opts fCount=\"\" fType=\"\" iCount=\"\" iType=\"\" pCount=\"\" pType=\"\" format=\"\" pidVer=\"2.0\" timeout=\"\" otp=\"\" wadh=\"${AppConstant.Constants.WADH_KEY}\" posh=\"\" />\n" + "   <CustOpts>\n" + "      <Param name=\"txnId\" value=\"${txnId}\"/>\n" + "      <Param name=\"purpose\" value=\"$purpose\"/>\n" + "      <Param name=\"language\" value=\"$LANGUAGE\"/>\n" + "   </CustOpts>\n" + "</PidOptions>"
     }
 
     private val startUidaiAuthResult =
@@ -520,7 +312,7 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
             val response = CaptureResponse.fromXML(captureResponse)
 
 
-//            captureResponse.copyToClipboard(requireContext())
+           // captureResponse.copyToClipboard(requireContext())
 
 
             val decryptedAadhaar = AESCryptography.decryptIntoString(
@@ -538,6 +330,8 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
                     requireContext()
                 )
 
+                //poiType.copyToClipboard(requireContext())
+
                 // Define Pre-Production URL (use a constant or environment configuration in production)
                 //  val authURL = "http://10.247.252.95:8080/NicASAServer/ASAMain" //preProd
                 val authURL = "http://10.247.252.93:8080/NicASAServer/ASAMain"  //Prod
@@ -546,14 +340,46 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
                 startTime = SystemClock.elapsedRealtime()
 
                 // Post the processed data for Face Authentication
+                val request = UidaiKycRequest(poiType, authURL)
+/*
+// Convert request object into JSON
+                val requestJson = com.google.gson.Gson().toJson(request)
+
+// Copy JSON to clipboard
+                val clipboard = requireContext()
+                    .getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                        as android.content.ClipboardManager
+
+                val clip = android.content.ClipData.newPlainText(
+                    "UIDAI Face Auth Request",
+                    requestJson
+                )
+
+                clipboard.setPrimaryClip(clip)
+
+                Toast.makeText(
+                    requireContext(),
+                    "Request copied to clipboard",
+                    Toast.LENGTH_SHORT
+                ).show()
+
+// API call
+
+                Toast.makeText(
+                    requireContext(),
+                    "API hit",
+                    Toast.LENGTH_SHORT
+                ).show()*/
                 commonViewModel.postOnAUAFaceAuthNREGA(
                     AppConstant.StaticURL.FACE_AUTH_UIADI,
-                    UidaiKycRequest(poiType, authURL)
+                    request
                 )
+
                 collectFaceAuthResponse()
                 // Handle Aadhaar authentication or additional processing here if required
             } else {
                 toastLong(getString(R.string.kyc_failed_msg))
+
                 findNavController().navigateUp()
                 hideProgressBar()
             }
@@ -571,6 +397,7 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
             e.printStackTrace()
             toastShort("Invalid Capture Response format.")
             log("EKYCDATA", "IllegalArgumentException: ${e.message}")
+           // e.message?.copyToClipboard(requireContext())
         } catch (e: Exception) {
             // Catch all other exceptions
             hideProgressBar()
@@ -580,7 +407,291 @@ class ReKycFragment  : BaseFragment<FragmentRekycLayoutBinding>(FragmentRekycLay
 
             toastShort("An error occurred while processing the response.")
             log("EKYCDATA", "Exception: ${e.message}")
-            // e.message?.copyToClipboard(requireContext())
+          //   e.message?.copyToClipboard(requireContext())
+        }
+    }
+
+    @SuppressLint("SuspiciousIndentation")
+    private fun collectFaceAuthResponse() {
+        lifecycleScope.launch {
+            try {
+                collectLatestLifecycleFlow(commonViewModel.postOnAUAFaceAuthNREGA) { resource ->
+
+                    when (resource) {
+
+                        is Resource.Loading -> {
+                            showProgressBar()
+                        }
+
+                        is Resource.Error -> {
+                            hideProgressBar()
+
+                            val errorMessage = resource.error?.message
+                                ?: "Nothing to show. Please try again."
+
+                            toastShort(errorMessage)
+                            findNavController().navigateUp()
+                        }
+
+                        is Resource.Success -> {
+                            try {
+                                val uidaiData = resource.data?.body()
+
+                                if (uidaiData == null) {
+                                    hideProgressBar()
+                                    toastShort("UIDAI response body is null")
+                                    findNavController().navigateUp()
+                                    return@collectLatestLifecycleFlow
+                                }
+
+                                // Read UIDAI XML from d first, then fallback field.
+                                val result = uidaiData.d
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: uidaiData.PostOnAUA_Face_authResult
+                                        ?.takeIf { it.isNotBlank() }
+
+                                if (result.isNullOrBlank()) {
+                                    hideProgressBar()
+                                    toastShort("UIDAI authentication response is empty")
+                                    findNavController().navigateUp()
+                                    return@collectLatestLifecycleFlow
+                                }
+
+                                val kycResp =
+                                    XstreamCommonMethods.respDecodedXmlToPojoEkyc(result)
+
+                                if (kycResp == null) {
+                                    hideProgressBar()
+                                    toastShort("Unable to parse UIDAI KYC response")
+                                    findNavController().navigateUp()
+                                    return@collectLatestLifecycleFlow
+                                }
+
+                                // Insert UIDAI transaction once, after parsing.
+                                commonViewModel.insertAadhaarTxn(
+                                    InsertAadhaarTxnReq(
+                                        kycResp.txn ?: "",
+                                        appTxn,
+                                        kycResp.ret ?: "N",
+                                        kycResp.code ?: ""
+                                    )
+                                )
+
+                                if (kycResp.isSuccess) {
+
+                                    val uidData = kycResp.uidData
+
+                                    if (uidData == null) {
+                                        hideProgressBar()
+                                        toastShort("UIDAI data is missing")
+                                        findNavController().navigateUp()
+                                        return@collectLatestLifecycleFlow
+                                    }
+
+                                    val poi = uidData.poi
+                                    val poa = uidData.poa
+                                    val photoBase64 = uidData.pht
+
+                                    if (photoBase64.isNullOrBlank()) {
+                                        hideProgressBar()
+                                        toastShort("UIDAI photo is missing")
+                                        findNavController().navigateUp()
+                                        return@collectLatestLifecycleFlow
+                                    }
+
+                                    val photoBytes = Base64.decode(
+                                        photoBase64,
+                                        Base64.DEFAULT
+                                    )
+
+                                    val bitmap = BitmapFactory.decodeByteArray(
+                                        photoBytes,
+                                        0,
+                                        photoBytes.size
+                                    )
+
+                                    if (bitmap == null) {
+                                        hideProgressBar()
+                                        toastShort("Unable to decode UIDAI photo")
+                                        findNavController().navigateUp()
+                                        return@collectLatestLifecycleFlow
+                                    }
+
+                                    userPhotoUIADI = bitmap
+                                    ekycImage = photoBase64
+                                    name = poi?.name ?: "N/A"
+                                    photo = photoBase64
+                                    gender = poi?.gender ?: "N/A"
+                                    dob = poi?.dob ?: "N/A"
+
+                                    careOf = poa?.co ?: "N/A"
+                                    state = poa?.state ?: "N/A"
+                                    dist = poa?.dist ?: "N/A"
+                                    block = poa?.subdist ?: "N/A"
+                                    village = poa?.vtc ?: "N/A"
+                                    street = poa?.loc ?: "N/A"
+                                    po = poa?.po ?: "N/A"
+                                    pinCode = poa?.pc ?: "N/A"
+
+                                    val encryptedAadhaarString =
+                                        AppUtil.getSavedAadhaarPreference(requireContext())
+
+                                    val encryptedName =
+                                        AESCryptography.encryptIntoBase64String(
+                                            name,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    val encryptedGender =
+                                        AESCryptography.encryptIntoBase64String(
+                                            gender,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    val encryptedDob =
+                                        AESCryptography.encryptIntoBase64String(
+                                            dob,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    val encryptedState =
+                                        AESCryptography.encryptIntoBase64String(
+                                            state,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    val encryptedDist =
+                                        AESCryptography.encryptIntoBase64String(
+                                            dist,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    val encryptedBlock =
+                                        AESCryptography.encryptIntoBase64String(
+                                            block,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    val encryptedPo =
+                                        AESCryptography.encryptIntoBase64String(
+                                            po,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    val encryptedVillage =
+                                        AESCryptography.encryptIntoBase64String(
+                                            village,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    val encryptedPinCode =
+                                        AESCryptography.encryptIntoBase64String(
+                                            pinCode,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    val encryptedCareOf =
+                                        AESCryptography.encryptIntoBase64String(
+                                            careOf,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    val encryptedStreet =
+                                        AESCryptography.encryptIntoBase64String(
+                                            street,
+                                            AppConstant.Constants.ENCRYPT_KEY,
+                                            AppConstant.Constants.ENCRYPT_IV_KEY
+                                        )
+
+                                    commonViewModel.aadhaarRekycApi(
+                                        AadhaarRekycReq(
+                                            photo,
+                                            encryptedAadhaarString,
+                                            BuildConfig.VERSION_NAME,
+                                            encryptedBlock,
+                                            encryptedName,
+                                            encryptedCareOf,
+                                            encryptedDob,
+                                            encryptedDist,
+                                            encryptedGender,
+                                            encryptedPinCode,
+                                            encryptedPo,
+                                            encryptedState,
+                                            encryptedStreet,
+                                            encryptedVillage,
+                                            AppUtil.getAndroidId(requireContext()),
+                                            userPreferences.getUseID()
+                                        ),
+                                        AppUtil.getSavedTokenPreference(requireContext())
+                                    )
+
+                                    collectAadharRekycResponse()
+
+                                } else {
+                                    hideProgressBar()
+
+                                    val decodedRar = kycResp.rar?.let { rar ->
+                                        try {
+                                            String(
+                                                Base64.decode(rar, Base64.DEFAULT),
+                                                Charsets.UTF_8
+                                            )
+                                        } catch (e: Exception) {
+                                            null
+                                        }
+                                    }
+
+                                  /*  val authRes = decodedRar?.let {
+                                        XstreamCommonMethods.respDecodedXmlToPojoAuth(it)
+                                    }
+
+                                    val authErrCode = authRes?.err
+                                    val errorDesc =
+                                        XstreamCommonMethods.getAuthErrorDescription(authErrCode)
+
+                                    val message = if (!errorDesc.isNullOrBlank()) {
+                                        errorDesc
+                                    } else {
+                                        "UIDAI authentication failed: ${kycResp.err ?: "Unknown error"}"
+                                    }
+*/
+                                    toastShort("error in ekyc")
+                                    findNavController().navigateUp()
+                                }
+
+                            } catch (e: Exception) {
+                                hideProgressBar()
+                                e.printStackTrace()
+
+                                commonViewModel.insertAadhaarTxn(
+                                    InsertAadhaarTxnReq("", appTxn, "N", "")
+                                )
+
+                                toastShort("Error processing KYC response")
+                                findNavController().navigateUp()
+                            }
+                        }
+                    }
+                }
+            } catch (e: Exception) {
+                hideProgressBar()
+                e.printStackTrace()
+
+                log("EKYCDATA", "Unhandled error: ${e.message}")
+                toastShort("An unexpected error occurred. Please try again.")
+
+                findNavController().navigateUp()
+            }
         }
     }
 

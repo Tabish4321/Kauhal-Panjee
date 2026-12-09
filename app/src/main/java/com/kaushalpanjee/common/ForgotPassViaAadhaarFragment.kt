@@ -467,112 +467,186 @@ class ForgotPassViaAadhaarFragment  : BaseFragment<FragmentForgotViaAadhaarBindi
         lifecycleScope.launch {
             try {
                 collectLatestLifecycleFlow(commonViewModel.postOnAUAFaceAuthNREGA) { resource ->
+
                     when (resource) {
+
                         is Resource.Loading -> {
+                            // Progress already handled by caller, if applicable
                         }
 
                         is Resource.Error -> {
                             hideProgressBar()
-                            resource.error?.let { errorResponse ->
-                                toastShort(errorResponse.message)
-                                log("EKYCDATA", errorResponse.message ?: "Unknown error message")
-                            } ?: run {
-                                toastShort("Nothing to show pls try again")
-                            }
+
+                            val errorMessage = resource.error?.message
+                                ?: "Nothing to show. Please try again."
+
+                            toastShort(errorMessage)
+                            log("EKYCDATA", errorMessage)
                         }
 
                         is Resource.Success -> {
 
-                            resource.data?.body()?.let { uidaiData: UidaiResp ->
-                                try {
-                                    val kycResp = XstreamCommonMethods.respDecodedXmlToPojoEkyc(
-                                        uidaiData.PostOnAUA_Face_authResult
-                                    )
+                            val uidaiData = resource.data?.body()
 
-                                    //uidaiData.PostOnAUA_Face_authResult.copyToClipboard(requireContext())
-
-
-                                    log("EKYCDATA", kycResp.toString())
-
-                                    if (kycResp.isSuccess) {
-
-
-
-                                        val bytes: ByteArray =
-                                            Base64.decode(kycResp.uidData.pht, Base64.DEFAULT)
-                                        var bitmap =
-                                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-
-                                        userPhotoUIADI = bitmap
-                                        ekycImage = kycResp.uidData.pht ?: ""
-
-                                        name = kycResp.uidData.poi.name ?: "N/A"
-                                        photo = kycResp.uidData.pht ?: "N/A"
-                                        gender = kycResp.uidData.poi.gender ?: "N/A"
-                                        dob = kycResp.uidData.poi.dob ?: "N/A"
-                                        careOf = kycResp.uidData.poa.co ?: "N/A"
-                                        state = kycResp.uidData.poa.state ?: "N/A"
-                                        dist = kycResp.uidData.poa.dist ?: "N/A"
-                                        block = kycResp.uidData.poa.subdist ?: "N/A"
-                                        village = kycResp.uidData.poa.vtc ?: "N/A"
-                                        street = kycResp.uidData.poa.loc ?: "N/A"
-                                        po = kycResp.uidData.poa.po ?: "N/A"
-                                        pinCode = kycResp.uidData.poa.pc ?: "N/A"
-
-                                        // Output the result
-                                        lifecycleScope.launch {
-
-
-                                                binding.etAadhaar.gone()
-                                                binding.llPass.visible()
-                                                binding.tvid.visible()
-                                            binding.aadhaarVerifyButton.root.gone()
-                                            binding.tvid.text= "CandidateId: $candidateId"
-
-
-
-                                        }
-
-                                        hideProgressBar()
-                                    }
-                                    else {
-                                        hideProgressBar()
-                                        val decodedRar = decodeBase64(kycResp.rar)
-                                        decodedRar?.let { decodedRarParsed ->
-                                            val authRes = respDecodedXmlToPojoAuth(decodedRarParsed)
-                                            val errorDesc =
-                                                XstreamCommonMethods.getAuthErrorDescription(authRes.info)
-                                            log("EKYCDATA", errorDesc)
-
-                                            toastShort("EKYCDATA: Failed")
-                                            findNavController().navigateUp()
-                                        } ?: toastShort("Getting Error")
-                                    }
-                                } catch (e: Exception) {
-                                    hideProgressBar()
-                                    findNavController().navigateUp()
-                                    e.printStackTrace()
-                                    log("EKYCDATA", "Error processing KYC response: ${e.message}")
-                                    toastShort("Error processing KYC response")
-
-                                }
+                            if (uidaiData == null) {
+                                hideProgressBar()
+                                toastShort("Empty response received. Please try again.")
+                                return@collectLatestLifecycleFlow
                             }
 
+                            try {
+
+                                // First check d, then fallback to PostOnAUA_Face_authResult
+                                val resultXml = uidaiData.d
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?: uidaiData.PostOnAUA_Face_authResult
+                                        ?.takeIf { it.isNotBlank() }
+
+                                if (resultXml.isNullOrBlank()) {
+                                    hideProgressBar()
+                                    log("EKYCDATA", "UIDAI response XML is empty")
+                                    toastShort("UIDAI response is empty. Please try again.")
+                                    return@collectLatestLifecycleFlow
+                                }
+
+                                // Parse UIDAI KYC response
+                                val kycResp = XstreamCommonMethods
+                                    .respDecodedXmlToPojoEkyc(resultXml)
+
+                                if (kycResp == null) {
+                                    hideProgressBar()
+                                    toastShort("Unable to process Aadhaar response")
+                                    return@collectLatestLifecycleFlow
+                                }
+
+                                // Do not log complete KYC response because it contains personal data.
+
+                                if (kycResp.isSuccess) {
+
+                                    val uidData = kycResp.uidData
+
+                                    if (uidData == null) {
+                                        hideProgressBar()
+                                        toastShort("Aadhaar details not received")
+                                        return@collectLatestLifecycleFlow
+                                    }
+
+                                    // Decode Aadhaar photo safely
+                                    val photoBase64 = uidData.pht
+
+                                    if (photoBase64.isNullOrBlank()) {
+                                        hideProgressBar()
+                                        toastShort("Aadhaar photo not received")
+                                        return@collectLatestLifecycleFlow
+                                    }
+
+                                    val bitmap = try {
+                                        val bytes = Base64.decode(
+                                            photoBase64,
+                                            Base64.DEFAULT
+                                        )
+
+                                        BitmapFactory.decodeByteArray(
+                                            bytes,
+                                            0,
+                                            bytes.size
+                                        )
+                                    } catch (e: Exception) {
+                                        null
+                                    }
+
+                                    if (bitmap == null) {
+                                        hideProgressBar()
+                                        toastShort("Unable to decode Aadhaar photo")
+                                        return@collectLatestLifecycleFlow
+                                    }
+
+                                    userPhotoUIADI = bitmap
+                                    ekycImage = photoBase64
+
+                                    // POI details
+                                    name = uidData.poi?.name ?: "N/A"
+                                    photo = photoBase64
+                                    gender = uidData.poi?.gender ?: "N/A"
+                                    dob = uidData.poi?.dob ?: "N/A"
+
+                                    // POA details
+                                    careOf = uidData.poa?.co ?: "N/A"
+                                    state = uidData.poa?.state ?: "N/A"
+                                    dist = uidData.poa?.dist ?: "N/A"
+                                    block = uidData.poa?.subdist ?: "N/A"
+                                    village = uidData.poa?.vtc ?: "N/A"
+                                    street = uidData.poa?.loc ?: "N/A"
+                                    po = uidData.poa?.po ?: "N/A"
+                                    pinCode = uidData.poa?.pc ?: "N/A"
+
+                                    // Update UI
+                                    binding.etAadhaar.gone()
+                                    binding.llPass.visible()
+                                    binding.tvid.visible()
+                                    binding.aadhaarVerifyButton.root.gone()
+
+                                    binding.tvid.text = "CandidateId: $candidateId"
+
+                                    hideProgressBar()
+
+                                } else {
+
+                                    hideProgressBar()
+
+                                    // Decode UIDAI authentication failure response
+                                    val decodedRar = decodeBase64(kycResp.rar)
+
+                                    decodedRar?.takeIf { it.isNotBlank() }?.let { decodedXml ->
+
+                                        val authRes = respDecodedXmlToPojoAuth(decodedXml)
+
+                                        val errorDesc = XstreamCommonMethods
+                                            .getAuthErrorDescription(authRes?.info)
+
+                                        log(
+                                            "EKYCDATA",
+                                            errorDesc ?: "UIDAI authentication failed"
+                                        )
+
+                                        toastShort("Aadhaar authentication failed")
+                                        findNavController().navigateUp()
+
+                                    } ?: run {
+                                        toastShort("Unable to read UIDAI error response")
+                                    }
+                                }
+
+                            } catch (e: Exception) {
+
+                                hideProgressBar()
+
+                                log(
+                                    "EKYCDATA",
+                                    "Error processing KYC response: ${e.message}"
+                                )
+
+                                e.printStackTrace()
+                                toastShort("Error processing KYC response")
+                                findNavController().navigateUp()
+                            }
                         }
                     }
                 }
+
             } catch (e: Exception) {
+
                 e.printStackTrace()
                 hideProgressBar()
-                toastShort("going back4")
-                findNavController().navigateUp()
 
                 log("EKYCDATA", "Unhandled error: ${e.message}")
-                toastShort("An unexpected error occurred. Please try again.")
 
+                toastShort("An unexpected error occurred. Please try again.")
+                findNavController().navigateUp()
             }
         }
     }
+
 
 
 

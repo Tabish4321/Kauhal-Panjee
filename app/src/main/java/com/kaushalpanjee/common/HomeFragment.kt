@@ -3832,7 +3832,6 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                 binding.tvClickYearOfPassingTech.text = "$selectedMonth/$selectedYear"
                 highestEducationDate = "$selectedMonth/$selectedYear"
 
-
             }
         }
 
@@ -7842,9 +7841,9 @@ class HomeFragment : BaseFragment<FragmentHomeBinding>(FragmentHomeBinding::infl
                                     bankingStatus = x.bankingStatus.toString()
                                     totalPercentange = x.totalPercentage
                                     mobShgStatus = x.shgSectionStatus.orEmpty()
-                                    val decAadhaar = AESCryptography.decryptIntoString(x.aadhaarEnc,AppConstant.Constants.ENCRYPT_KEY,AppConstant.Constants.ENCRYPT_IV_KEY)
 
-                                    sha512Aadhar =  AppUtil.sha512Hash(decAadhaar)
+                                  //  val decAadhaar = AESCryptography.decryptIntoString(x.aadhaarEnc,AppConstant.Constants.ENCRYPT_KEY,AppConstant.Constants.ENCRYPT_IV_KEY)
+                                  //  sha512Aadhar =  AppUtil.sha512Hash(decAadhaar)
 
                                 }
 

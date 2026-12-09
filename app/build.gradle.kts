@@ -36,9 +36,9 @@ android {
         applicationId = "com.kaushalpanjee"
         minSdk = 29
         targetSdk = 36
-        versionCode = 83
-        versionName = "2.8.5"
-        //versionName = "2.8.2"
+        versionCode = 86
+       // versionName = "2.8.8"
+        versionName = "2.8.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

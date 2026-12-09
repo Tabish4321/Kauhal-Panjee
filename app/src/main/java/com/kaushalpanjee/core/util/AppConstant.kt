@@ -16,12 +16,12 @@ object AppConstant {
         const val BUCKET_DOCUMENTS= "documents/"
         const val BUCKET_CATEGORY= "category/"
        // const val FACE_AUTH_UIADI= "https://nregarep2.nic.in/uid/stateservices/Uid_Face_Auth_DDUGKY.svc/PostOnAUA_Face_auth"
-        const val FACE_AUTH_UIADI= "https://nregarep2.nic.in/uid_gramg/stateservices/Uid_Face_Auth_DDUGKY.svc/PostOnAUA_Face_auth"
-       // const val FACE_AUTH_UIADI= "https://nregarep2.nic.in/uid_gramg/stateservices/nrega_face_auth.svc/PostOnAUA_Face_auth"
+       // const val FACE_AUTH_UIADI= "https://nregarep2.nic.in/uid_gramg/stateservices/Uid_Face_Auth_DDUGKY.svc/PostOnAUA_Face_auth"
+        const val FACE_AUTH_UIADI= "https://awaasplus.nic.in/uidService/Services/Service.svc/PostOnAUA_Face_auth"
+        //const val FACE_AUTH_UIADI= "https://nregarep2.nic.in/uid_gramg/stateservices/nrega_face_auth.svc/PostOnAUA_Face_auth"
        //const val baseUrl= "http://10.197.183.177:8001/"                        //local
-        // const val baseUrl= "https://kaushal.rural.gov.in/backend/"             //live
-         const val baseUrl= "https://kaushal.dord.gov.in/backend/"             //live
-       // const val baseUrl= "https://kaushal.dord.gov.in/appbackend/"      //demo
+        // const val baseUrl= "https://kaushal.dord.gov.in/backendkp/"             //live
+        const val baseUrl= "https://kaushal.dord.gov.in/appbackend/"      //demo
     }
 
     object Constants{
@@ -50,10 +50,6 @@ object AppConstant {
         val CRYPLIBAES = BuildConfig.CRYPLIBAES
         const val SESSION_TIMEOUT = 30 * 60 * 1000L
         //const val SESSION_TIMEOUT = 30_000L
-
-
-
-
 
     }
 

@@ -616,6 +616,7 @@ fun RegistrationComposeScreen(
                             .fillMaxSize()
                             .background(Brush.verticalGradient(listOf(Color.White, Color.White, Color(0xFFF1F9F5))))
                     ) {
+
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -625,13 +626,12 @@ fun RegistrationComposeScreen(
                                     start = d.panelSidePad,
                                     end = d.panelSidePad,
                                     top = d.panelTopPad,
-                                    // Reserve room for the fixed footer artwork. Login stays above it
-                                    // and remains part of the scrollable content.
-                                    bottom = if (imeVisible || step == RegistrationStep.AADHAAR) 8.dp else d.bottomOverlap
+                                    bottom = if (imeVisible) 24.dp else 20.dp
                                 ),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            if (step != RegistrationStep.WELCOME) {
+
+                        if (step != RegistrationStep.WELCOME) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1129,17 +1129,22 @@ I understand that the National Informatics Centre shall ensure the security and 
                             }
 
                             // Login card remains in the scrollable panel, above the fixed footer artwork.
+
                             if (step != RegistrationStep.AADHAAR && step != RegistrationStep.COMPLETE) {
-                                Spacer(Modifier.height(d.sectionGap))
+
+                                Spacer(Modifier.height(12.dp))
+
                                 OrDivider()
-                                Spacer(Modifier.height(d.sectionGap - 2.dp))
-                                //  LoginRow(enabled = !loading, d = d, onClick = onLoginClick)
+
+                                Spacer(Modifier.height(10.dp))
 
                                 LoginRow(
                                     enabled = !loading,
                                     d = d,
                                     onClick = onLoginClick
                                 )
+
+                                Spacer(Modifier.height(12.dp))
                             }
 
                         }
